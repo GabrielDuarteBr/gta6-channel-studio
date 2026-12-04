@@ -198,6 +198,7 @@ Notebook (Ubuntu no WSL, projeto em `~/projetos/gta6-channel-studio`, nunca em `
 | `make setup` | cria o `.env` com senhas/chaves novas (não sobrescreve) |
 | `make wsl-check` | confere WSL 2, Docker, memória, pasta e fim de linha |
 | `make up` / `make down` | sobe (com build e espera de healthchecks) / para |
+| `make iniciar` | liga sem reconstruir (uso diário; `windows/iniciar-radar-neon.bat` faz isso + atalho) |
 | `make logs s=web` | logs ao vivo |
 | `make owner` | cria/recria o dono do painel (QR do 2FA no terminal) |
 | `make test` | lint + tipos + testes Node e Python, em containers, pilha isolada |
@@ -206,6 +207,7 @@ Notebook (Ubuntu no WSL, projeto em `~/projetos/gta6-channel-studio`, nunca em `
 | `make build-prod` | imagens de produção |
 | `make coletar` | coleta notícias agora (pela fila) e imprime o resultado por fonte |
 | `make zeca` | clipe de teste do Zeca (`ROTEIRO="..."`, `VERTICAL=1`, `VOZ=google`, `ARTE=<versão>`, `DUAS=1` compara 2 renders) |
+| `make arte` | envia a arte do artista sem o painel (`ZIP=`, `ARTISTA=`, `PROVA=`, `PROVA_ARQUIVO=`, `PESCOCO=`, `OMBRO=`, `ATIVAR=1`); `make arte-ativar V=<n>` ativa. Mesmas conferências do painel (`saveArtPack`); `windows/subir-arte-zeca.bat` |
 | `make vozes` | vozes Chirp 3 HD da chave + amostras (`AMOSTRAS=0` só lista) |
 | `make produzir` | produz um vídeo pela fila e espera (`FORMATO=LONG`, `HISTORIA=`, `REAL=1`) |
 | `make imagens` | modelos de imagem da chave Gemini (`COMPARAR=1` gera o comparativo, pago) |

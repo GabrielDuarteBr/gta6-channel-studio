@@ -29,6 +29,9 @@ description: Como o personagem Zeca Neon é animado (marcações do roteiro, voz
   camadas (`CharacterArt` ativa → `LayeredArt`). Prova de direitos obrigatória no envio. Mudou a arte
   provisória? Suba `ART_VERSION` em `apps/agents/src/character/clip.ts`; a do artista entra no id do
   clipe pela versão (`artista-v<n>`).
+- Envio sem o painel: `make arte` (`scripts/arte-upload.sh` → `apps/agents/src/scripts/art-upload.ts`,
+  usado pelo `windows/subir-arte-zeca.bat`) passa pelo mesmo `saveArtPack` (nomes, bytes, SVG
+  seguro, mesma tela, prova de direitos) e nasce rascunho; `make arte-ativar V=<n>` ativa.
 - `LayeredArt` monta TODAS as camadas e só troca a opacidade (nada de montar/desmontar imagem por
   quadro) e, no render, usa o `<Img>` da Remotion, que espera carregar. SVG do artista passa por
   `checkArtFiles` (sem script, link externo ou foreignObject) e o painel serve com CSP sandbox.

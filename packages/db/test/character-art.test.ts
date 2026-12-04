@@ -8,6 +8,7 @@ import {
   ArtPackError,
   artPackRef,
   deactivateArt,
+  rightsProofKind,
   saveArtPack,
 } from '../src';
 import { describeDb, resetDb, testPrisma } from './helpers';
@@ -88,4 +89,19 @@ describeDb('arte do artista (versões, direitos e ativação)', () => {
     expect(await prisma.characterArt.count()).toBe(0);
     expect(saved.size).toBe(0);
   });
+});
+
+it('contrato anexado é reconhecido pelos bytes (PDF, PNG ou JPG), não pelo nome', () => {
+  const bytes = (...b: number[]) => new Uint8Array([...b, 0, 0, 0, 0]);
+  expect(rightsProofKind(bytes(0x25, 0x50, 0x44, 0x46))).toEqual({
+    mime: 'application/pdf',
+    ext: 'pdf',
+  });
+  expect(rightsProofKind(bytes(0x89, 0x50, 0x4e, 0x47))).toEqual({ mime: 'image/png', ext: 'png' });
+  expect(rightsProofKind(bytes(0xff, 0xd8, 0xff, 0xe0))).toEqual({
+    mime: 'image/jpeg',
+    ext: 'jpg',
+  });
+  expect(rightsProofKind(new TextEncoder().encode('<html>contrato</html>'))).toBeNull();
+  expect(rightsProofKind(new Uint8Array())).toBeNull();
 });

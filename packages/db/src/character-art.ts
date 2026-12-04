@@ -39,6 +39,22 @@ export class ArtPackError extends Error {
   }
 }
 
+/** Contrato anexado (PDF, PNG ou JPG), reconhecido pelos bytes e não pelo nome do arquivo. */
+export function rightsProofKind(bytes: Uint8Array): { mime: string; ext: string } | null {
+  const b = bytes;
+  if (b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46) {
+    return { mime: 'application/pdf', ext: 'pdf' };
+  }
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) {
+    return { mime: 'image/png', ext: 'png' };
+  }
+  if (b[0] === 0xff && b[1] === 0xd8) return { mime: 'image/jpeg', ext: 'jpg' };
+  return null;
+}
+
+/** Tamanho máximo do contrato anexado. */
+export const RIGHTS_PROOF_MAX_BYTES = 8 * 1024 * 1024;
+
 /** Frase vaga não é prova de direitos (mesma ideia da permissão de parceiro). */
 const VAGUE = /^(ok|sim|liberad[oa]|autorizad[oa]|pode usar|tudo certo)\.?$/i;
 

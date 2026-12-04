@@ -701,6 +701,17 @@ make zeca
 O Zeca é animado trocando partes do desenho (boca, olhos, sobrancelhas, braço). Por isso a arte do
 artista vem **em camadas** (PNG ou SVG, todas do mesmo tamanho), e não como uma imagem só.
 
+**Jeito rápido: `windows/subir-arte-zeca.bat`.** Dê dois cliques. Ele aplica a versão mais nova,
+sobe o estúdio, pega o `.zip` da arte (acha sozinho o `zeca-arte…zip` mais novo em Downloads ou
+abre a janela "Abrir"), pede o **nome do artista** e a **prova de direitos** (e o contrato em PDF
+ou foto, se tiver) e envia com as mesmas conferências do painel. A arte entra como **rascunho**;
+ele gera um clipe de teste com ela (vídeo `radar-neon-zeca-arte-v<n>.mp4` na Área de Trabalho) e
+pergunta se você já quer usá-la nos próximos vídeos. Os pontos de giro vêm do `LEIA-ME.txt` do
+pacote, quando houver. Pelo Ubuntu: `make arte ZIP=~/zeca.zip ARTISTA="..." PROVA="..."` e
+`make arte-ativar V=<versão>`.
+
+Pelo painel, passo a passo:
+
 1. No painel, abra **Personagem → Arte do artista** e clique em **Baixar modelo para o artista**.
    Mande para o artista o .zip e o guia [`docs/guia-arte-zeca.md`](guia-arte-zeca.md) (o que
    desenhar, nomes dos arquivos, tamanho, ordem das camadas).
@@ -750,17 +761,29 @@ O **teto de gasto** também é em reais: padrão **R$ 5 por dia** e **R$ 150 por
 
 ---
 
+## Ligar o estúdio no dia a dia: `windows/iniciar-radar-neon.bat`
+
+Dê dois cliques no `iniciar-radar-neon.bat`. Ele liga o Docker Desktop (se estiver fechado), liga
+os serviços **sem reconstruir nada** (rápido), espera todos ficarem saudáveis e abre o painel em
+http://localhost:3000. Na primeira vez, oferece criar o atalho **Radar Neon** na Área de Trabalho
+(o atalho usa uma cópia do arquivo em `%LOCALAPPDATA%\RadarNeon`). Ele não baixa versão nova (para
+isso, `atualizar-radar-neon.bat`) e não publica nada. Pode fechar a janela depois: o estúdio
+continua ligado em segundo plano. Para desligar, feche o Docker Desktop ou rode `make down`.
+
 ## Comandos do dia a dia
 
 | Comando | Para quê |
 |---|---|
-| `make up` | sobe tudo |
+| `make iniciar` | liga tudo sem reconstruir (uso diário) |
+| `make up` | sobe tudo, reconstruindo o que mudou (depois de atualizar) |
 | `make down` | para tudo (os dados ficam) |
 | `make ps` | estado dos serviços |
 | `make logs s=web` | logs ao vivo de um serviço |
 | `make owner` | recria o login (derruba as sessões abertas) |
 | `make coletar` | coleta notícias agora e mostra o resultado por fonte |
 | `make zeca` | clipe de teste do Zeca (`VERTICAL=1` para Short, `VOZ=google` para a voz real) |
+| `make arte` | envia a arte do artista sem o painel (`ZIP=`, `ARTISTA=`, `PROVA=`; `ATIVAR=1` já usa) |
+| `make arte-ativar V=2` | passa a usar a versão 2 da arte nos próximos vídeos |
 | `make vozes` | lista as vozes do Google e gera amostras para ouvir |
 | `make produzir` | produz um vídeo pela fila (`FORMATO=LONG`, `REAL=1` para de verdade) |
 | `make imagens` | modelos de imagem da sua chave (`COMPARAR=1` gera o comparativo) |

@@ -14,7 +14,7 @@ TEST_COMPOSE := docker compose -p radar-neon-test -f infra/docker-compose.yml -f
 GHCR_OWNER   ?= gabrielduartebr
 IMAGE_TAG    ?= local
 
-.PHONY: help setup wsl-check up down restart logs ps owner coletar reset test test-down e2e render-test build-prod accept-0 accept-1 accept-2 accept-3 accept-4 accept-5 publicar zeca vozes imagens produzir parceiros diagnose
+.PHONY: help setup wsl-check up iniciar down restart logs ps owner coletar reset test test-down e2e render-test build-prod accept-0 accept-1 accept-2 accept-3 accept-4 accept-5 publicar zeca arte arte-ativar vozes imagens produzir parceiros diagnose
 
 help: ## Lista os comandos
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -32,6 +32,11 @@ up: .env ## Sobe tudo (constrói as imagens e espera os serviços ficarem saudá
 	@$(COMPOSE) up -d --build --wait || { bash scripts/diagnose.sh; exit 1; }
 	@echo ""
 	@echo "✅ Painel em http://localhost:3000  (primeira vez? rode: make owner)"
+
+iniciar: .env ## Liga o estúdio sem reconstruir as imagens (uso diário) e espera ficar saudável
+	@$(COMPOSE) up -d --wait || { bash scripts/diagnose.sh; exit 1; }
+	@echo ""
+	@echo "✅ Painel em http://localhost:3000"
 
 down: ## Para tudo (mantém os dados)
 	$(COMPOSE) down
@@ -53,6 +58,13 @@ coletar: .env ## Coleta notícias agora e mostra o resultado por fonte
 
 zeca: .env ## Clipe de teste do Zeca; ROTEIRO="...", VERTICAL=1, VOZ=google, ARTE=<versão da arte do artista>, DUAS=1 (2 renders comparados)
 	$(COMPOSE) exec -T -e ROTEIRO agents node_modules/.bin/tsx src/scripts/character-clip.ts $(if $(VERTICAL),--vertical,) $(if $(VOZ),--voz $(VOZ),) $(if $(ARTE),--arte $(ARTE),) $(if $(DUAS),--duas-vezes,)
+
+arte: .env ## Envia a arte do artista sem o painel: ZIP=<.zip> ARTISTA="..." PROVA="..." (PROVA_ARQUIVO=, PESCOCO=37,57, OMBRO=80,44, ATIVAR=1)
+	@COMPOSE_EXTRA="$(COMPOSE_EXTRA)" bash scripts/arte-upload.sh
+
+arte-ativar: .env ## Usa uma versão da arte do artista nos próximos vídeos: V=<versão>
+	@test -n "$(V)" || { echo "❌ informe V=<versão> (ex.: make arte-ativar V=1)"; exit 2; }
+	$(COMPOSE) exec -T agents node_modules/.bin/tsx src/scripts/art-upload.ts --ativar $(V)
 
 vozes: .env ## Lista as vozes Chirp 3 HD (pt-BR) da sua chave e gera amostras em vozes/ (AMOSTRAS=0 só lista)
 	$(COMPOSE) exec -T agents node_modules/.bin/tsx src/scripts/voices.ts $(if $(filter 0,$(AMOSTRAS)),,--amostras)

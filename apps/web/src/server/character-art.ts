@@ -4,6 +4,8 @@ import {
   artPackRef,
   deactivateArt,
   getPrisma,
+  RIGHTS_PROOF_MAX_BYTES,
+  rightsProofKind,
   saveArtPack,
   type CharacterArt,
 } from '@studio/db';
@@ -22,15 +24,6 @@ export function panelArtRef(row: CharacterArt): ArtPackRef {
 
 export const PANEL_ART_BASE = '/api/character-art';
 
-function proofKind(bytes: Uint8Array): { mime: string; ext: string } | null {
-  const head = Array.from(bytes.slice(0, 4));
-  if (head.join() === [0x25, 0x50, 0x44, 0x46].join())
-    return { mime: 'application/pdf', ext: 'pdf' };
-  if (head.join() === [0x89, 0x50, 0x4e, 0x47].join()) return { mime: 'image/png', ext: 'png' };
-  if (head[0] === 0xff && head[1] === 0xd8) return { mime: 'image/jpeg', ext: 'jpg' };
-  return null;
-}
-
 export class ProofError extends Error {
   override name = 'ProofError';
 }
@@ -45,9 +38,10 @@ export async function uploadArt(form: FormData, actor = 'owner') {
   let proof: { bytes: Uint8Array; mime: string; ext: string } | null = null;
   const pf = form.get('proof');
   if (pf instanceof File && pf.size > 0) {
-    if (pf.size > 8 * 1024 * 1024) throw new ProofError('O arquivo do contrato passa de 8 MB.');
+    if (pf.size > RIGHTS_PROOF_MAX_BYTES)
+      throw new ProofError('O arquivo do contrato passa de 8 MB.');
     const bytes = new Uint8Array(await pf.arrayBuffer());
-    const kind = proofKind(bytes);
+    const kind = rightsProofKind(bytes);
     if (!kind) throw new ProofError('O contrato precisa ser PDF, PNG ou JPG.');
     proof = { bytes, ...kind };
   }
