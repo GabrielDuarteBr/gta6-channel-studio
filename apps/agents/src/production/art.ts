@@ -175,7 +175,8 @@ export async function resolveSceneImages(
             include: { manifest: true },
           });
         } catch (err) {
-          if (!(err instanceof ImageBlockedError || err instanceof ImageUnavailableError)) throw err;
+          if (!(err instanceof ImageBlockedError || err instanceof ImageUnavailableError))
+            throw err;
           result.notes.push(`cena ${scene.id}: ${err.message} (só o Zeca)`);
           result.sceneImages[scene.id] = null;
           continue;
