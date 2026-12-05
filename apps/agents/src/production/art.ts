@@ -7,7 +7,7 @@ import {
   type AssetOriginId,
 } from '@studio/policy';
 import type { VideoFormat, VideoScript } from '@studio/production';
-import { ImageBlockedError, type ImageProvider } from '@studio/providers';
+import { ImageBlockedError, ImageUnavailableError, type ImageProvider } from '@studio/providers';
 import { channelDay, type Logger } from '@studio/shared';
 import { addAsset, type ObjectStore } from '@studio/storage';
 import type { MediaService } from '../character/services';
@@ -18,8 +18,8 @@ import type { MediaService } from '../character/services';
  * - "gerar": imagem nova do provedor (Google) com o guia de estilo; vira mídia da Biblioteca
  *   com manifesto automático (provedor + prompt). O mesmo prompt não é gerado (nem pago) 2 vezes;
  * - "zeca": só o personagem.
- * Imagem recusada pelo filtro do provedor ou mídia sem direitos não derrubam o vídeo: a cena
- * fica só com o Zeca e o motivo vai para as notas.
+ * Imagem recusada pelo filtro do provedor, falta da chave das imagens ou mídia sem direitos não
+ * derrubam o vídeo: a cena fica só com o Zeca e o motivo vai para as notas.
  */
 
 export interface ArtContext {
@@ -175,7 +175,7 @@ export async function resolveSceneImages(
             include: { manifest: true },
           });
         } catch (err) {
-          if (!(err instanceof ImageBlockedError)) throw err;
+          if (!(err instanceof ImageBlockedError || err instanceof ImageUnavailableError)) throw err;
           result.notes.push(`cena ${scene.id}: ${err.message} (só o Zeca)`);
           result.sceneImages[scene.id] = null;
           continue;

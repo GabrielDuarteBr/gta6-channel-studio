@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { PageHeader } from '@/components/page-header';
 import { Badge, Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { effectiveState } from '@/server/effective';
-import { checkAll } from '@/server/health';
+import { agentKeyStatus, API_KEYS, checkAll } from '@/server/health';
 import { researchStatus } from '@/server/research';
 
 export const metadata: Metadata = { title: 'Saúde e custos' };
@@ -18,7 +18,7 @@ const fmtTime = new Intl.DateTimeFormat('pt-BR', {
 export default async function HealthPage() {
   const prisma = getPrisma();
   const today = channelDay();
-  const [checks, audit, costToday, quotaToday, state, research, fx] = await Promise.all([
+  const [checks, audit, costToday, quotaToday, state, research, fx, keys] = await Promise.all([
     checkAll(),
     prisma.auditLog.findMany({ orderBy: { at: 'desc' }, take: 25 }),
     prisma.costLedger.aggregate({ _sum: { costUsd: true }, where: { dayKey: today } }),
@@ -30,6 +30,7 @@ export default async function HealthPage() {
     effectiveState(),
     researchStatus(),
     currentFx(prisma),
+    agentKeyStatus(),
   ]);
   const spentToday = Number(costToday._sum.costUsd ?? 0);
   const quotaUnits = quotaToday.find((q) => q.bucket === 'default')?._sum.units ?? 0;
@@ -111,6 +112,41 @@ export default async function HealthPage() {
           </dl>
         </Card>
       </div>
+
+      <Card className="mt-4" data-testid="chaves">
+        <CardTitle>Chaves de API</CardTitle>
+        <CardDescription>
+          Só diz se cada chave está no .env (o valor nunca aparece no painel). Para colocar ou
+          trocar: dois cliques em{' '}
+          <code className="text-white">windows\configurar-chaves-radar-neon.bat</code>.
+          {state.settings['mode.simulation']
+            ? ' Com o modo simulado ligado, só a voz do Google é usada (dentro da cota grátis).'
+            : ''}
+        </CardDescription>
+        {keys ? (
+          <ul className="mt-3 divide-y divide-night-800">
+            {API_KEYS.map((k) => (
+              <li
+                key={k.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
+              >
+                <span>
+                  <span className="text-white">{k.label}</span>{' '}
+                  <span className="font-mono text-xs text-haze-500">{k.env}</span>
+                  <span className="block text-xs text-haze-500">{k.use}</span>
+                </span>
+                <Badge tone={keys[k.id] ? 'ok' : 'warn'} data-testid={`chave-${k.id}`}>
+                  {keys[k.id] ? 'configurada' : 'falta'}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 text-sm text-haze-400">
+            Os agentes não responderam; não deu para conferir as chaves.
+          </p>
+        )}
+      </Card>
 
       <Card className="mt-4">
         <CardTitle>Auditoria</CardTitle>

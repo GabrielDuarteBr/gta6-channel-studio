@@ -9,14 +9,17 @@ description: Como uma história da Pauta vira vídeo de notícia (Roteirista, Di
 1. Pauta → "Virar longo/Short" (status da história) → tela **Produção** → **Produzir** (só aí gasta;
    `startProduction` confere `assertCanPromoteStory` e `assertDailyLimit`).
 2. Job `production.run` (fila `render`) → `runProduction` em `apps/agents/src/production/pipeline.ts`.
-   Cada etapa grava na `Production` e é pulada na retomada:
+   Cada etapa grava na `Production` e é pulada na retomada. Antes de tudo, no modo real,
+   `assertProductionKeys` (`keys.ts`) para sem gastar se falta a chave do Claude ou a da voz do
+   Google escolhida (o react faz o mesmo):
    - `script` — Roteirista (`writer.ts`). System = bíblia + regras (estável, em cache); user =
      história, fontes com ids, Biblioteca. Depois do Claude: `finalizeScript` (formato/marcações) +
      `checkScript` (fonte por afirmação, rumor com 2 domínios e dito em voz alta, IA, Rockstar,
      spoiler) + duração. Uma correção com a lista de problemas; depois `ScriptRejectedError`.
    - `plan.art` — Diretor de arte (`art.ts`). Biblioteca só com manifesto ativo; "gerar" passa por
      `assertImagePromptAllowed` + guia de estilo; reuso pelo prompt; vira mídia `IMAGE_PROVIDER`.
-     Imagem recusada pelo filtro ou mídia sem direitos → cena só com o Zeca + nota (não derruba).
+     Imagem recusada pelo filtro, sem `GEMINI_API_KEY` (`MissingKeyImageProvider`) ou mídia sem
+     direitos → cena só com o Zeca + nota (não derruba).
    - `plan.voice` — voz por trecho (`combineScriptLines`) + trilha + Rhubarb (uma vez por roteiro).
    - render — `buildVideoPlan` → 3ª camada (`assertAssetRenderable` no banco,
      `assertOriginalCommentary`) → `NewsVideo` (mp4) + 3 `Thumbnail` (png, `still: true`).

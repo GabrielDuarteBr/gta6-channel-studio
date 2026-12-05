@@ -108,7 +108,13 @@ infra              Dockerfiles, Compose (notebook, testes, produção), Caddy, S
   também no modo simulado (`chooseTts`): lá a do Google nunca paga (só cota grátis, ignora
   `allowPaid`) e, sem chave ou sem cota, cai para a de teste com o motivo (`outputs.voiceNote`, visto
   na Produção). Os aceites pedem a voz de teste (`--voz fake`, `--voz-teste` → job `testVoice`).
-  Nova tentativa refaz a voz se ela era a de teste e agora dá para usar a do Google. `outputs` de
+  Nova tentativa refaz a voz se ela era a de teste e agora dá para usar a do Google. Modo real
+  (simulado desligado ou `real`): `assertProductionKeys` (`apps/agents/src/production/keys.ts`)
+  para a produção de notícia e de react ANTES de gastar se falta a chave do Claude ou a da voz do
+  Google escolhida (`MissingKeysError`, sem retentativa, mensagem com o `.bat` das chaves); sem
+  `GEMINI_API_KEY` o Diretor de arte usa `MissingKeyImageProvider` (cena com a Biblioteca ou só o
+  Zeca, motivo nas notas). O `/health` interno dos agentes devolve `keys` (só sim/não) e o painel
+  mostra o que falta na Produção e na Saúde (`agentKeyStatus`). `outputs` de
   cada vídeo guardam `voice` e `artVersion` (null = arte provisória); "Produzir de novo"
   (`redoProduction`) refaz um vídeo pronto ainda não aprovado com as configurações de agora. `make
   vozes` lista as vozes da chave e gera amostras.
@@ -225,6 +231,7 @@ Notebook (Ubuntu no WSL, projeto em `~/projetos/gta6-channel-studio`, nunca em `
 | `make accept-1` | aceite da Fase 1 (coleta real + testes); `ESPERAR=1` espera a automática |
 | `make accept-2` | aceite da Fase 2 (clipe 2× com quadros idênticos, Short, testes) |
 | `make reset` | apaga dados locais (pede confirmação) |
+| `windows/configurar-chaves-radar-neon.bat` | (Windows) pede, testa e grava no `.env` as chaves do Claude, imagens, voz e YouTube sem voltar a branch; sobe o estúdio e confere que os agentes receberam |
 
 Desenvolvimento com Node local (opcional): `pnpm install`, `pnpm lint`, `pnpm turbo run typecheck
 test`. Testes de integração precisam de `TEST_DATABASE_URL` e `TEST_REDIS_URL` (cada pacote usa o

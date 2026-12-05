@@ -772,6 +772,36 @@ http://localhost:3000. Na primeira vez, oferece criar o atalho **Radar Neon** na
 isso, `atualizar-radar-neon.bat`) e não publica nada. Pode fechar a janela depois: o estúdio
 continua ligado em segundo plano. Para desligar, feche o Docker Desktop ou rode `make down`.
 
+## Colocar ou trocar as chaves de API: `windows/configurar-chaves-radar-neon.bat`
+
+Dê dois cliques no `configurar-chaves-radar-neon.bat` (não precisa de administrador). Ele:
+
+1. confere o Ubuntu, o projeto e o Docker Desktop (liga o Docker se estiver fechado);
+2. traz os commits novos da mesma branch do `atualizar-radar-neon.bat` (**não** volta o projeto
+   para uma fase antiga, como fariam os `rodar-fase-N.bat`);
+3. mostra quais chaves já estão no `.env` e pede as que faltam (ou as que você quiser trocar):
+   **Claude** (`ANTHROPIC_API_KEY`, roteiro e revisão), **imagens** (`GEMINI_API_KEY`), **voz do
+   Google** (`GOOGLE_TTS_API_KEY`) e **YouTube Data API** (`YOUTUBE_API_KEY`). Cada chave é colada
+   sem aparecer na tela, testada na API (só lista modelos, vozes ou um canal: não gera nada e não
+   custa) e gravada só no `.env` (permissão 600). O log pausa enquanto você cola;
+4. sobe o estúdio com as chaves e confere que os agentes receberam cada uma;
+5. abre a tela **Produção**. Vídeo que falhou por falta de chave: clique em **Tentar de novo**.
+
+Onde pegar cada chave: Claude na seção 9.3, YouTube na 9.2, voz na 10.1 e imagens na 11.1. A tela
+**Saúde** mostra quais chaves estão configuradas (só sim/não, nunca o valor).
+
+O que acontece sem cada chave quando o **modo simulado está desligado**:
+
+| Chave | Sem ela |
+|---|---|
+| Claude | a produção para logo no começo, sem gastar nada (antes o roteiro saía do modelo de teste sem avisar) |
+| Voz do Google | se a voz do Google estiver escolhida em Configurações, a produção para no começo (ou escolha a voz de teste) |
+| Imagens | o vídeo sai, mas as cenas usam só as imagens da Biblioteca ou ficam só com o Zeca (o motivo aparece em "Imagens" no vídeo) |
+| YouTube | a Pauta usa só os sites e feeds; o Caçador de parceiros não roda |
+
+Com o modo simulado **ligado**, nada disso é usado (roteiro e imagens de teste, custo zero), menos
+a voz do Google, que segue Configurações dentro da cota grátis.
+
 ## Comandos do dia a dia
 
 | Comando | Para quê |
@@ -834,8 +864,8 @@ no **Windows** (não instale driver NVIDIA dentro do Ubuntu).
 - **Vídeo com voz robótica ou com o Zeca antigo**: abra a tela **Produção**. O quadro "Como os
   próximos vídeos vão sair" e a linha de cada vídeo dizem o motivo:
   - *Voz de teste (robótica)*: falta a chave `GOOGLE_TTS_API_KEY` no `.env` (rode o
-    `rodar-fase-2.bat`), a cota grátis do mês acabou ou a voz escolhida em Configurações é a de
-    teste.
+    `configurar-chaves-radar-neon.bat`), a cota grátis do mês acabou ou a voz escolhida em
+    Configurações é a de teste.
   - *Arte provisória*: a arte do artista foi enviada mas não está em uso. Em **Personagem → Arte do
     artista**, clique em **Usar esta arte** (ou responda "sim" no fim do `subir-arte-zeca.bat`).
   - *Roteiro sempre igual e imagens de teste*: é o **modo simulado** (não gasta com o Claude nem
@@ -844,5 +874,9 @@ no **Windows** (não instale driver NVIDIA dentro do Ubuntu).
   - Vídeo que já ficou pronto não muda sozinho: depois de ajustar, clique em **Produzir de novo**
     no vídeo (aparece enquanto ele não foi aprovado para publicar; o antigo é cancelado e o novo
     conta no limite diário).
+- **Produção falhou com "falta no .env…" ou "imagens do Google sem chave"**: o modo simulado está
+  desligado e falta uma chave. Rode o `configurar-chaves-radar-neon.bat` e clique em **Tentar de
+  novo** no vídeo (ou religue o modo simulado em Configurações). Nada foi gasto. A falta da chave das
+  imagens não para mais a produção: as cenas ficam com a Biblioteca ou só com o Zeca.
 - **Proxy corporativo** bloqueando o build: coloque o certificado da empresa em
   `infra/docker/extra-ca.local.pem` e descomente `EXTRA_CA_CERT` no `.env`.

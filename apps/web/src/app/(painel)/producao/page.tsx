@@ -5,6 +5,7 @@ import { LiveRefresh } from '@/components/live-refresh';
 import { PageHeader } from '@/components/page-header';
 import { Badge, Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { canRedo, listProductions, queuedStories, startedToday } from '@/server/production';
+import { agentKeyStatus } from '@/server/health';
 import { cancelProductionAction, retryProductionAction } from './actions';
 import { ProduceForm, RedoForm } from './forms';
 
@@ -115,8 +116,8 @@ function columnOf(p: {
 
 export default async function ProductionPage() {
   const prisma = getPrisma();
-  const [stories, productions, settings, longToday, shortsToday, fx, activeArt] = await Promise.all(
-    [
+  const [stories, productions, settings, longToday, shortsToday, fx, activeArt, keys] =
+    await Promise.all([
       queuedStories(),
       listProductions(),
       getAllSettings(prisma),
@@ -124,10 +125,43 @@ export default async function ProductionPage() {
       startedToday('SHORT'),
       currentFx(prisma),
       activeCharacterArt(prisma),
-    ],
-  );
+      agentKeyStatus(),
+    ]);
   const simulation = settings['mode.simulation'];
   const voice = settings.character;
+  // Modo real: o que falta no .env e o que acontece sem cada chave (null = agentes sem resposta).
+  const missingKeys =
+    simulation || !keys
+      ? []
+      : [
+          ...(!keys.anthropic
+            ? [
+                {
+                  id: 'anthropic',
+                  title: 'Falta a chave do Claude (ANTHROPIC_API_KEY):',
+                  text: 'a produção para logo no começo, sem gastar nada.',
+                },
+              ]
+            : []),
+          ...(voice.ttsProvider === 'google' && !keys.googleTts
+            ? [
+                {
+                  id: 'googleTts',
+                  title: 'Falta a chave da voz do Google (GOOGLE_TTS_API_KEY):',
+                  text: 'a produção para logo no começo, sem gastar nada (ou troque a Voz do Zeca para a de teste em Configurações).',
+                },
+              ]
+            : []),
+          ...(settings.images.provider === 'google' && !keys.gemini
+            ? [
+                {
+                  id: 'gemini',
+                  title: 'Falta a chave das imagens (GEMINI_API_KEY):',
+                  text: 'o vídeo sai, mas as cenas usam só as imagens da Biblioteca ou ficam só com o Zeca.',
+                },
+              ]
+            : []),
+        ];
   const voiceLabel =
     voice.ttsProvider === 'google'
       ? `Voz: Google ${voice.googleVoice.split('-').pop()}`
@@ -165,7 +199,7 @@ export default async function ProductionPage() {
         }
       />
 
-      {simulation || !activeArt ? (
+      {simulation || !activeArt || missingKeys.length ? (
         <Card className="mb-4 border-sunset/40" data-testid="aviso-producao">
           <CardTitle>Como os próximos vídeos vão sair</CardTitle>
           <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-haze-300">
@@ -180,6 +214,19 @@ export default async function ProductionPage() {
                   Configurações
                 </a>{' '}
                 (passa a custar, dentro do teto de {formatBrl(settings.budget.dailyBrl)} por dia).
+              </li>
+            ) : null}
+            {missingKeys.map((k) => (
+              <li key={k.id} data-testid={`falta-chave-${k.id}`}>
+                <strong className="text-sunset">{k.title}</strong> {k.text}
+              </li>
+            ))}
+            {missingKeys.length ? (
+              <li>
+                Para colocar as chaves: dois cliques em{' '}
+                <code className="text-white">windows\configurar-chaves-radar-neon.bat</code> (pede
+                cada chave sem mostrar na tela, testa e reinicia o sistema). Depois, &quot;Tentar de
+                novo&quot; no vídeo que falhou.
               </li>
             ) : null}
             {!activeArt ? (

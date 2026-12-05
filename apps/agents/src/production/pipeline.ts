@@ -17,7 +17,12 @@ import {
   type VideoPlan,
   type VideoScript,
 } from '@studio/production';
-import { createImageProvider, type ImageProvider, type TtsProvider } from '@studio/providers';
+import {
+  createImageProvider,
+  MissingKeyImageProvider,
+  type ImageProvider,
+  type TtsProvider,
+} from '@studio/providers';
 import type { Logger } from '@studio/shared';
 import type { ObjectStore } from '@studio/storage';
 import { z } from 'zod';
@@ -26,6 +31,7 @@ import { MediaService, RenderService, type RenderReport } from '../character/ser
 import { chooseTts, recordTts, voiceOverride } from '../character/tts';
 import { budgetStatus, costRecorder } from '../research/ledger';
 import { resolveSceneImages } from './art';
+import { assertProductionKeys } from './keys';
 import { reviewVideo, type ReviewVerdict } from './review';
 import { writeScript, type StoryForWriter } from './writer';
 
@@ -158,6 +164,15 @@ export async function runProduction(
     settings.antiSpoiler,
     now,
   );
+  // Modo real: sem as chaves necessárias, para aqui (antes de gastar) dizendo o que configurar.
+  assertProductionKeys({
+    simulation,
+    voice: opts.testVoice ? 'fake' : settings.character.ttsProvider,
+    anthropicApiKey: ctx.anthropicApiKey,
+    googleTtsKey: ctx.googleTtsKey,
+    llmInjected: !!ctx.llm,
+    ttsInjected: !!ctx.tts,
+  });
   if (!prod.startedAt) await setStatus(prisma, prod.id, { startedAt: now });
 
   const media = ctx.media ?? new MediaService(ctx.mediaUrl);
@@ -170,12 +185,15 @@ export async function runProduction(
       budget: () => budgetStatus(prisma),
       record: costRecorder(prisma),
     });
+  // Sem a chave das imagens não para: as cenas ficam com a Biblioteca ou só com o Zeca.
   const images =
     ctx.images ??
-    createImageProvider(simulation ? 'fake' : settings.images.provider, {
-      apiKey: ctx.geminiKey,
-      model: settings.images.model,
-    });
+    (!simulation && settings.images.provider === 'google' && !ctx.geminiKey
+      ? new MissingKeyImageProvider(settings.images.model)
+      : createImageProvider(simulation ? 'fake' : settings.images.provider, {
+          apiKey: ctx.geminiKey,
+          model: settings.images.model,
+        }));
   const state: PlanState = (prod.plan as PlanState | null) ?? {};
   const savePlan = () => setStatus(prisma, prod.id, { plan: json(state) });
   const dir = `productions/${prod.id}`;

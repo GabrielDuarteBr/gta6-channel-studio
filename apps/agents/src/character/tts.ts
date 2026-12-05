@@ -65,7 +65,7 @@ export async function chooseTts(
     if (!opts.googleApiKey) {
       id = 'fake';
       note =
-        'voz de teste: falta a chave da voz do Google (GOOGLE_TTS_API_KEY no .env; rode o rodar-fase-2.bat)';
+        'voz de teste: falta a chave da voz do Google (GOOGLE_TTS_API_KEY no .env; rode o windows\\configurar-chaves-radar-neon.bat)';
     } else if ((await googleCharsThisMonth(prisma)) >= limit) {
       id = 'fake';
       note =

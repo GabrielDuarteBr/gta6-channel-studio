@@ -1,6 +1,11 @@
-import { createPrisma, ensureBible, setSetting } from '@studio/db';
+import { createPrisma, ensureBible, getAllSettings, setSetting } from '@studio/db';
 import { Llm } from '@studio/llm';
-import { FakeImageProvider, ProviderError, type TtsProvider } from '@studio/providers';
+import {
+  FakeImageProvider,
+  MissingKeyImageProvider,
+  ProviderError,
+  type TtsProvider,
+} from '@studio/providers';
 import { UnrecoverableError } from '@studio/queue';
 import { createLogger } from '@studio/shared';
 import { MemoryObjectStore } from '@studio/storage';
@@ -386,5 +391,56 @@ d('produção de vídeo de notícia (pipeline)', () => {
     const saved = await prisma.production.findUniqueOrThrow({ where: { id: prod.id } });
     expect(saved).toMatchObject({ status: 'FAILED' });
     expect(saved.error).toMatch(/GOOGLE_TTS_API_KEY/);
+  });
+  it('modo real sem a chave do Claude: para antes de gastar, dizendo o que configurar', async () => {
+    const story = await seedStory();
+    await setSetting(prisma, 'mode.simulation', false, 'owner');
+    await setSetting(
+      prisma,
+      'character',
+      { ...(await getAllSettings(prisma)).character, ttsProvider: 'google' },
+      'owner',
+    );
+    const prod = await prisma.production.create({
+      data: { storyId: story.id, format: 'SHORT', status: 'QUEUED', createdBy: 'owner' },
+    });
+    // sem cliente injetado, sem chave do Claude e sem a da voz do Google
+    const { llm: _llm, tts: _tts, ...ctx } = ctxWith();
+    await expect(
+      runProductionJob(ctx, { productionId: prod.id }, { made: 0, max: 2 }),
+    ).rejects.toThrow(UnrecoverableError);
+    const saved = await prisma.production.findUniqueOrThrow({ where: { id: prod.id } });
+    expect(saved).toMatchObject({ status: 'FAILED', script: null });
+    expect(saved.error).toMatch(/ANTHROPIC_API_KEY/);
+    expect(saved.error).toMatch(/GOOGLE_TTS_API_KEY/);
+    expect(saved.error).toMatch(/configurar-chaves-radar-neon\.bat/);
+    expect(saved.error).toMatch(/Nada foi gasto/);
+    expect(await prisma.costLedger.count({ where: { productionId: prod.id } })).toBe(0);
+    // os aceites usam a voz de teste: aí só falta a do Claude
+    const again = await prisma.production.create({
+      data: { storyId: story.id, format: 'SHORT', status: 'QUEUED', createdBy: 'owner' },
+    });
+    await expect(runProduction(ctx, again.id, { testVoice: true })).rejects.toThrow(
+      /^(?!.*GOOGLE_TTS_API_KEY).*ANTHROPIC_API_KEY/,
+    );
+  });
+
+  it('modo real sem a chave das imagens: o vídeo sai, a cena fica só com o Zeca e o motivo vai para as notas', async () => {
+    const story = await seedStory();
+    await setSetting(prisma, 'mode.simulation', false, 'owner');
+    const prod = await prisma.production.create({
+      data: { storyId: story.id, format: 'SHORT', status: 'QUEUED', createdBy: 'owner' },
+    });
+    const ctx = ctxWith({ images: new MissingKeyImageProvider('imagen-4.0-fast-generate-001') });
+    expect((await runProduction(ctx, prod.id)).status).toBe('READY');
+    const saved = await prisma.production.findUniqueOrThrow({ where: { id: prod.id } });
+    const art = (saved.plan as { art?: { notes: string[]; sceneImages: Record<string, unknown> } })
+      .art!;
+    expect(art.notes.some((n) => n.includes('sem a chave das imagens'))).toBe(true);
+    expect(await prisma.productionAsset.count({ where: { productionId: prod.id } })).toBe(0);
+    const ledger = await prisma.costLedger.findMany({
+      where: { productionId: prod.id, provider: 'image' },
+    });
+    expect(ledger).toHaveLength(0);
   });
 });

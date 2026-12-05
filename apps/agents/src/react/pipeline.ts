@@ -30,6 +30,7 @@ import { artForRender } from '../character/art';
 import { MediaService, RenderService, type RenderReport } from '../character/services';
 import { chooseTts, recordTts, voiceOverride } from '../character/tts';
 import { ensureLocalVideo, permissionState, runAnalyze } from '../partners/import';
+import { assertProductionKeys } from '../production/keys';
 import type {
   ProductionContext,
   ProductionResult,
@@ -144,6 +145,15 @@ export async function runReactProduction(
     return perm!;
   };
   await checkRights();
+  // Modo real: sem as chaves necessárias, para aqui (antes de gastar) dizendo o que configurar.
+  assertProductionKeys({
+    simulation,
+    voice: opts.testVoice ? 'fake' : settings.character.ttsProvider,
+    anthropicApiKey: ctx.anthropicApiKey,
+    googleTtsKey: ctx.googleTtsKey,
+    llmInjected: !!ctx.llm,
+    ttsInjected: !!ctx.tts,
+  });
   const conditions = permission!.conditions as unknown as PartnerConditions;
   if (!prod.startedAt)
     await prisma.production.update({ where: { id: prod.id }, data: { startedAt: now } });

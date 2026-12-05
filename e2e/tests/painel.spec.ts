@@ -70,6 +70,10 @@ test('saúde: banco e filas operando', async ({ page }) => {
   await page.goto('/saude');
   await expect(page.getByTestId('status-postgres')).toHaveText('ok');
   await expect(page.getByTestId('status-redis')).toHaveText('ok');
+  // Chaves: só sim/não (a pilha de testes não tem nenhuma); o valor nunca aparece.
+  await expect(page.getByTestId('chaves')).toContainText('configurar-chaves-radar-neon.bat');
+  await expect(page.getByTestId('chave-anthropic')).toHaveText('falta');
+  await expect(page.getByTestId('chave-gemini')).toHaveText('falta');
 });
 
 test('/api/health é público e não expõe detalhes', async ({ request }) => {

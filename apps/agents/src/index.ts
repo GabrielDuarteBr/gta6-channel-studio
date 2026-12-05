@@ -54,6 +54,7 @@ import { runVariation, VARIATION_JOB } from './production/variation';
 import { runResearch } from './research/pipeline';
 import { COLLECT_JOB, ensureResearchSchedule, RESEARCH_SCHEDULER_ID } from './research/schedule';
 import { applyDefaultSourceFixes, seedDefaultSources } from './research/sources';
+import { apiKeyStatus } from './production/keys';
 
 const log = createLogger('agents');
 const env = parseEnv(
@@ -454,6 +455,8 @@ async function main(): Promise<void> {
       service: 'agents',
       profile: env.APP_PROFILE,
       queues: { system, research, render, media, llm, upload },
+      // só sim/não (o painel mostra o que falta); o valor nunca sai daqui
+      keys: apiKeyStatus(),
     };
   });
   log.info({ profile: env.APP_PROFILE, simulation: env.SIMULATION_MODE }, 'agents no ar');

@@ -397,6 +397,27 @@ export class FakeImageProvider implements ImageProvider {
   }
 }
 
+/** Sem a chave das imagens: nada é gerado (a cena fica com a Biblioteca ou só com o Zeca). */
+export class ImageUnavailableError extends ProviderError {
+  override name = 'ImageUnavailableError';
+}
+
+/**
+ * Provedor do Google sem a chave (GEMINI_API_KEY). Não gera nem gasta nada; imagens já geradas
+ * com o mesmo modelo e prompt continuam sendo reaproveitadas pela Biblioteca (mesmo `id:model`).
+ */
+export class MissingKeyImageProvider implements ImageProvider {
+  readonly id = 'google' as const;
+  readonly label = 'Google (sem chave)';
+  readonly real = false;
+  constructor(readonly model: string) {}
+  generate(): Promise<ImageResult> {
+    return Promise.reject(
+      new ImageUnavailableError('sem a chave das imagens (GEMINI_API_KEY no .env)'),
+    );
+  }
+}
+
 export function createImageProvider(
   id: 'google' | 'fake',
   opts: { apiKey?: string | undefined; model: string; fetchImpl?: FetchLike },
