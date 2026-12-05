@@ -41,7 +41,7 @@ test('configurações: desligar e religar o modo simulado (com auditoria)', asyn
   await form.getByRole('button', { name: 'Salvar' }).click();
   await expect(form.getByRole('status')).toContainText('Salvo');
   await page.reload();
-  await expect(page.getByText('Modo real')).toBeVisible();
+  await expect(page.getByText('Modo real', { exact: true })).toBeVisible();
 
   await page
     .getByTestId('form-mode.simulation')

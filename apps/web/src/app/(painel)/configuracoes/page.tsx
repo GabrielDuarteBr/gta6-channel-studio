@@ -565,7 +565,7 @@ export default async function SettingsPage({
         <SettingForm
           settingKey="images"
           title="Imagens geradas"
-          description="Google (Imagen 4 / Gemini) com a chave GEMINI_API_KEY do .env, ou imagens de teste. Com o modo simulado ligado, as imagens são de teste. Sem a chave (modo real), o vídeo sai com as imagens da Biblioteca ou só com o Zeca. Rode `make imagens` para ver os modelos da sua chave e comparar."
+          description="Google (Imagen 4 / Gemini) com a chave GEMINI_API_KEY do .env, ou imagens de teste. Com o modo simulado ligado, as imagens são de teste. Sem a chave, com o simulado desligado, o vídeo sai com as imagens da Biblioteca ou só com o Zeca. Rode `make imagens` para ver os modelos da sua chave e comparar."
         >
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
