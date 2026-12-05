@@ -5,6 +5,8 @@
  *   --historia=<id>            (padrão: a história mais bem pontuada que pode virar vídeo)
  *   --real                     produz de verdade (Claude, imagens e voz pagos) mesmo com o modo
  *                              simulado ligado. Respeita o teto de gasto.
+ *   --voz-teste                usa a voz de teste (espeak) em vez da de Configurações: é o que os
+ *                              aceites usam (sem rede, sem gastar cota, resultado sempre igual)
  *   --repetir=<produção>       renderiza de novo o vídeo de uma produção pronta e compara os
  *                              quadros (prova de render repetível)
  *   --teste-direitos           cria uma produção com mídia sem direitos e confirma que o render
@@ -29,6 +31,8 @@ import {
   s3EnvSchema,
   serviceUrlsEnvSchema,
 } from '@studio/shared';
+import { S3ObjectStore } from '@studio/storage';
+import { artOfOutputs } from '../character/art';
 import { MediaService, RenderService } from '../character/services';
 import { productionJobId } from '../production/job';
 import { PRODUCTION_JOB } from '../production/pipeline';
@@ -80,7 +84,12 @@ async function waitFor(id: string, timeoutMs = 45 * 60_000) {
   }
 }
 
-async function produce(storyId: string, format: ProductionFormat, real: boolean) {
+async function produce(
+  storyId: string,
+  format: ProductionFormat,
+  real: boolean,
+  testVoice: boolean,
+) {
   const story = await prisma.story.findUniqueOrThrow({ where: { id: storyId } });
   const prod = await prisma.production.create({
     data: {
@@ -94,7 +103,7 @@ async function produce(storyId: string, format: ProductionFormat, real: boolean)
   });
   await queue.add(
     PRODUCTION_JOB,
-    { productionId: prod.id, ...(real ? { real: true } : {}) },
+    { productionId: prod.id, ...(real ? { real: true } : {}), ...(testVoice ? { testVoice } : {}) },
     { jobId: productionJobId(prod.id), attempts: 2 },
   );
   await audit(prisma, {
@@ -135,13 +144,15 @@ async function rerender(productionId: string) {
   const plan = (p.plan as { video?: VideoPlan } | null)?.video;
   const video = (p.outputs as { video?: string } | null)?.video;
   if (!plan || !video) throw new Error('produção sem vídeo pronto');
+  // Mesma arte do primeiro render (a do artista daquela versão ou a provisória).
+  const art = await artOfOutputs(prisma, new S3ObjectStore(env), p.outputs);
   const render = new RenderService(env.RENDER_URL);
   const media = new MediaService(env.MEDIA_URL);
   const out = video.replace(/video\.mp4$/, 'video-repetido.mp4');
   console.log(`Renderizando de novo ${video} → ${out}...`);
   await render.render({
     composition: 'NewsVideo',
-    props: { plan, provisional: true },
+    props: { plan, provisional: !art, art },
     output: out,
     vertical: plan.format === 'SHORT',
     height: plan.height > plan.width ? (plan.width as 720 | 1080) : (plan.height as 720 | 1080),
@@ -214,7 +225,7 @@ async function rightsTest(storyId: string) {
   });
   await queue.add(
     PRODUCTION_JOB,
-    { productionId: prod.id },
+    { productionId: prod.id, testVoice: true },
     { jobId: productionJobId(prod.id), attempts: 1 },
   );
   const done = await waitFor(prod.id, 10 * 60_000);
@@ -235,7 +246,7 @@ try {
     console.log(JSON.stringify({ direitos: await rightsTest(await pickStory()) }));
   } else {
     const format = (arg('formato') ?? 'SHORT').toUpperCase() === 'LONG' ? 'LONG' : 'SHORT';
-    const result = await produce(await pickStory(), format, flag('real'));
+    const result = await produce(await pickStory(), format, flag('real'), flag('voz-teste'));
     console.log(
       result.status === 'READY'
         ? `Pronto: ${result.video} (${result.rounds} volta(s) de revisão, ${formatBrl(result.costBrl)})`

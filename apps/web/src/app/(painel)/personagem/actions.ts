@@ -20,7 +20,8 @@ export interface ActionState {
 const clipSchema = z.object({
   script: z.string().trim().min(2, 'Escreva o que o Zeca vai falar.').max(6000),
   layout: z.enum(['landscape', 'vertical']),
-  tts: z.enum(['fake', 'google']),
+  /** Vazio = a voz de Configurações (no modo simulado, sem chave/cota cai para a de teste). */
+  tts: z.enum(['fake', 'google']).optional(),
   artVersion: z.coerce.number().int().positive().optional(),
 });
 
@@ -30,7 +31,7 @@ export async function generateClipAction(_prev: ActionState, form: FormData): Pr
   const parsed = clipSchema.safeParse({
     script: form.get('script'),
     layout: form.get('layout'),
-    tts: form.get('tts') ?? 'fake',
+    tts: form.get('tts') || undefined,
     artVersion: form.get('artVersion') ? form.get('artVersion') : undefined,
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Roteiro inválido.' };
@@ -56,7 +57,11 @@ export async function generateClipAction(_prev: ActionState, form: FormData): Pr
   await audit(getPrisma(), {
     actor: 'owner',
     action: 'character.clip.enqueue',
-    details: { layout: parsed.data.layout, tts: parsed.data.tts, chars: parsed.data.script.length },
+    details: {
+      layout: parsed.data.layout,
+      tts: parsed.data.tts ?? 'configurações',
+      chars: parsed.data.script.length,
+    },
   });
   revalidatePath('/personagem');
   return {

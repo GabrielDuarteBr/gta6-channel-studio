@@ -29,3 +29,13 @@ export async function artForRender(
   }
   return ref;
 }
+
+/** A arte com que um vídeo pronto foi renderizado (`outputs.artVersion`), para renderizar igual. */
+export async function artOfOutputs(
+  prisma: PrismaClient,
+  store: { get(key: string): Promise<Uint8Array> },
+  outputs: unknown,
+): Promise<ArtPackRef | null> {
+  const version = (outputs as { artVersion?: unknown } | null)?.artVersion;
+  return typeof version === 'number' ? artForRender(prisma, store, { version }) : null;
+}

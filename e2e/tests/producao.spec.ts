@@ -158,6 +158,11 @@ test('produção: história da Pauta vira Short (roteiro, imagens, voz, render, 
     });
   }).toPass({ timeout: 400_000, intervals: [5_000] });
   await expect(prod.getByTestId('status-producao')).toHaveText('pronto');
+  // O painel diz como os vídeos saem e com que voz/arte este saiu (sem a chave do Google na
+  // pilha de testes, a voz de Configurações cai para a de teste e o motivo aparece).
+  await expect(page.getByTestId('aviso-producao')).toContainText('Modo simulado ligado');
+  await expect(prod.getByTestId('voz-arte-video')).toContainText('Voz de teste');
+  await expect(prod.getByTestId('voz-arte-video')).toContainText('GOOGLE_TTS_API_KEY');
 
   const video = await prod.getByTestId('video-producao').getAttribute('src');
   expect(video).toMatch(/^\/api\/media\/productions\/[a-z0-9]+\/r1\/video\.mp4$/);

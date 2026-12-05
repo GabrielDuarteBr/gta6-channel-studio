@@ -47,7 +47,7 @@ else:
   fi
 
   step "2 e 3. Clipe 16:9 do Zeca, renderizado duas vezes"
-  saida=$($COMPOSE exec -T agents node_modules/.bin/tsx src/scripts/character-clip.ts --duas-vezes 2>&1)
+  saida=$($COMPOSE exec -T agents node_modules/.bin/tsx src/scripts/character-clip.ts --duas-vezes --voz fake 2>&1)
   echo "$saida"
   R=$(echo "$saida" | grep -E '^\{"resumo"' | tail -1)
   [[ -z "$R" ]] && R='{"resumo":{}}'
@@ -76,7 +76,7 @@ else:
   fi
 
   step "4. Short (9:16)"
-  vert=$($COMPOSE exec -T agents node_modules/.bin/tsx src/scripts/character-clip.ts --vertical 2>&1)
+  vert=$($COMPOSE exec -T agents node_modules/.bin/tsx src/scripts/character-clip.ts --vertical --voz fake 2>&1)
   echo "$vert" | tail -4
   V=$(echo "$vert" | grep -E '^\{"resumo"' | tail -1)
   [[ -z "$V" ]] && V='{"resumo":{}}'

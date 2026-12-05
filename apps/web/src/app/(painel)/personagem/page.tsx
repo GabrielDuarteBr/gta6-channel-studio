@@ -168,8 +168,9 @@ export default async function CharacterPage() {
                   : 'Voz de teste (espeak-ng, robótica, grátis).'}
                 {settings['mode.simulation'] ? (
                   <span className="mt-1 block text-sunset">
-                    Modo simulado ligado: os clipes usam a voz de teste, a não ser que você escolha
-                    &quot;Google&quot; no clipe.
+                    Modo simulado ligado: a voz escolhida continua valendo nos clipes e vídeos; a do
+                    Google só dentro da cota grátis (o modo simulado nunca paga). Sem a chave no
+                    .env, sai a voz de teste.
                   </span>
                 ) : null}
               </dd>
@@ -213,6 +214,15 @@ export default async function CharacterPage() {
           <div>
             {arts.length === 0 ? (
               <p className="text-sm text-haze-500">Nenhuma arte enviada ainda.</p>
+            ) : null}
+            {arts.length > 0 && !activeRow ? (
+              <p
+                className="mb-3 rounded-lg border border-sunset/40 p-2 text-sm text-sunset"
+                data-testid="aviso-arte-rascunho"
+              >
+                Nenhuma arte do artista está em uso: os vídeos e clipes saem com o Zeca provisório.
+                Confira a prévia e clique em &quot;Usar esta arte&quot; na versão escolhida.
+              </p>
             ) : null}
             <ul className="space-y-4" data-testid="lista-artes">
               {arts.map((row) => {
@@ -325,7 +335,7 @@ export default async function CharacterPage() {
           <ClipForm
             demoScript={DEMO_SCRIPT}
             allowedTags={ALLOWED_TAGS}
-            defaultVoice={settings['mode.simulation'] ? 'fake' : settings.character.ttsProvider}
+            configuredVoice={settings.character.ttsProvider}
             defaultLayout={settings.character.layout}
             artOptions={arts
               .filter((a) => a.status !== 'ACTIVE')
@@ -370,6 +380,9 @@ export default async function CharacterPage() {
                     <p className="text-xs text-haze-400">
                       {r.durationSec.toFixed(1)} s · expressões {r.expressions?.join(', ')} · bocas{' '}
                       {r.mouthShapes?.join('')} · render em {r.render?.seconds} s
+                      {r.ttsProvider
+                        ? ` · ${r.ttsProvider === 'google' ? 'voz do Google' : 'voz de teste'}`
+                        : ''}
                     </p>
                   ) : null}
                   {clip.error ? <p className="text-xs text-alert">{clip.error}</p> : null}

@@ -28,9 +28,13 @@ import {
 } from '@studio/production';
 import { artForRender } from '../character/art';
 import { MediaService, RenderService, type RenderReport } from '../character/services';
-import { recordTts, ttsForClip } from '../character/tts';
+import { chooseTts, recordTts, voiceOverride } from '../character/tts';
 import { ensureLocalVideo, permissionState, runAnalyze } from '../partners/import';
-import type { ProductionContext, ProductionResult } from '../production/pipeline';
+import type {
+  ProductionContext,
+  ProductionResult,
+  ProductionRunOptions,
+} from '../production/pipeline';
 import { budgetStatus, costRecorder } from '../research/ledger';
 import { writeCommentary } from './commentator';
 import { reviewReact, type ReactVerdict } from './review';
@@ -47,6 +51,9 @@ interface ReactState {
   candidates?: ClipCandidate[];
   /** Trechos de voz já sintetizados (caminho e duração de cada um). */
   voiced?: Array<{ path: string; durationSec: number }>;
+  /** Voz dos trechos ('google' ou 'fake') e, se caiu para a de teste, o motivo. */
+  voiceProvider?: string;
+  voiceNote?: string;
   clipDurations?: number[];
   clips?: ReactClip[];
   voice?: {
@@ -72,6 +79,10 @@ interface ReactOutputs {
   credit?: string;
   layout?: string;
   audioMode?: string;
+  /** Versão da arte do artista usada no render (null = arte provisória). */
+  artVersion?: number | null;
+  voice?: string;
+  voiceNote?: string;
 }
 
 const json = (v: unknown) => v as Prisma.InputJsonValue;
@@ -79,7 +90,7 @@ const json = (v: unknown) => v as Prisma.InputJsonValue;
 export async function runReactProduction(
   ctx: ProductionContext,
   productionId: string,
-  opts: { real?: boolean } = {},
+  opts: ProductionRunOptions = {},
 ): Promise<ProductionResult> {
   const { prisma, log } = ctx;
   const now = ctx.now?.() ?? new Date();
@@ -242,16 +253,20 @@ export async function runReactProduction(
   for (;;) {
     if (await canceled()) break;
 
-    // 2) Voz de cada fala (as durações decidem quanto clipe cabe)
-    if (!state.voiced) {
-      await setStatus({ status: 'VOICE', step: 'voz do Zeca' });
-      const tts =
-        ctx.tts ??
-        (await ttsForClip(prisma, {
+    // 2) Voz de cada fala (as durações decidem quanto clipe cabe). Feita com a voz de teste e
+    // agora dá para usar a do Google (nova tentativa depois de configurar)? Refaz voz e cortes.
+    const voiceChoice = ctx.tts
+      ? { tts: ctx.tts }
+      : await chooseTts(prisma, {
           mediaUrl: ctx.mediaUrl,
           googleApiKey: ctx.googleTtsKey,
-          ...(opts.real ? { override: settings.character.ttsProvider } : {}),
-        }));
+          ...voiceOverride(opts, settings.character.ttsProvider),
+        });
+    if (!state.voiced || (state.voiceProvider !== 'google' && voiceChoice.tts.id === 'google')) {
+      await setStatus({ status: 'VOICE', step: 'voz do Zeca' });
+      const { tts } = voiceChoice;
+      state.clips = undefined;
+      state.clipDurations = undefined;
       const combined = combineReactLines(
         script,
         script.picks.map((p) => p.end - p.start),
@@ -269,6 +284,10 @@ export async function runReactProduction(
         );
         state.voiced.push({ path: r.path, durationSec: r.durationSec });
       }
+      state.voiceProvider = tts.id;
+      if (voiceChoice.note) state.voiceNote = voiceChoice.note;
+      else delete state.voiceNote;
+      if (voiceChoice.note) log.warn({ productionId: prod.id }, voiceChoice.note);
       state.voice = undefined;
       await savePlan();
     }
@@ -414,6 +433,9 @@ export async function runReactProduction(
       credit: conditions.credit,
       layout: plan.layout,
       audioMode,
+      artVersion: art?.version ?? null,
+      ...(state.voiceProvider ? { voice: state.voiceProvider } : {}),
+      ...(state.voiceNote ? { voiceNote: state.voiceNote } : {}),
     };
     const prevReports =
       ((

@@ -207,7 +207,7 @@ export default async function SettingsPage({
         <SettingForm
           settingKey="mode.simulation"
           title="Modo simulado"
-          description="TTS e imagem falsos e upload simulado: gera tudo, mas não gasta nada nem envia ao YouTube."
+          description="Roteiro e imagens de teste e envio simulado: gera tudo sem gastar com o Claude nem com imagens e sem enviar ao YouTube. A voz segue a escolha em Voz do Zeca (a do Google só na cota grátis)."
         >
           <Toggle
             name="enabled"
@@ -437,7 +437,7 @@ export default async function SettingsPage({
         <SettingForm
           settingKey="character"
           title="Voz do Zeca"
-          description="Google Chirp 3 HD (voz real) ou a voz de teste. Com o modo simulado ligado, os clipes usam a voz de teste. A chave GOOGLE_TTS_API_KEY fica só no .env."
+          description="Google Chirp 3 HD (voz real) ou a voz de teste. Vale nos clipes e nos vídeos, também no modo simulado (aí a do Google fica só na cota grátis, nunca paga). A chave GOOGLE_TTS_API_KEY fica só no .env; sem ela sai a voz de teste."
         >
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">

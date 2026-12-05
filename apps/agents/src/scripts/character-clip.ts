@@ -1,7 +1,7 @@
 /**
  * Clipe de teste do Zeca pela fila (igual ao botão do painel), esperando terminar.
  *   docker compose exec agents node_modules/.bin/tsx src/scripts/character-clip.ts [--vertical] [--duas-vezes]
- *   (texto próprio: variável ROTEIRO; voz do Google mesmo no modo simulado: --voz google)
+ *   (texto próprio: variável ROTEIRO; voz: --voz google|fake, sem isto a de Configurações)
  * --duas-vezes renderiza o mesmo clipe duas vezes e compara o hash de cada quadro.
  * --arte <versão> usa uma versão da arte do artista (rascunho ou ativa); sem isto, a que está em uso.
  * A última linha é um JSON {"resumo": {...}} lido pelo scripts/accept-2.sh.

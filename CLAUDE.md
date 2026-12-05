@@ -104,9 +104,14 @@ infra              Dockerfiles, Compose (notebook, testes, produção), Caddy, S
   cabeçalho WAV, `speakingRate` 0,25–2). Chave `GOOGLE_TTS_API_KEY` só no `.env` (agents). Cache por
   voz+velocidade+texto em `/data/work/tts-cache` (não paga duas vezes, render repetível). Trava em 95%
   da cota grátis mensal (`settings.character.freeCharsPerMonth`, padrão 1 milhão) salvo
-  `allowPaid`, e teto de gasto; caracteres no `CostLedger.characters`. Modo simulado = voz de teste,
-  salvo pedido explícito no clipe (`tts: 'google'`). `make vozes` lista as vozes da chave e gera
-  amostras.
+  `allowPaid`, e teto de gasto; caracteres no `CostLedger.characters`. A voz de Configurações vale
+  também no modo simulado (`chooseTts`): lá a do Google nunca paga (só cota grátis, ignora
+  `allowPaid`) e, sem chave ou sem cota, cai para a de teste com o motivo (`outputs.voiceNote`, visto
+  na Produção). Os aceites pedem a voz de teste (`--voz fake`, `--voz-teste` → job `testVoice`).
+  Nova tentativa refaz a voz se ela era a de teste e agora dá para usar a do Google. `outputs` de
+  cada vídeo guardam `voice` e `artVersion` (null = arte provisória); "Produzir de novo"
+  (`redoProduction`) refaz um vídeo pronto ainda não aprovado com as configurações de agora. `make
+  vozes` lista as vozes da chave e gera amostras.
 - **Notícias em vídeo (Fase 3)**: Pauta → "Produzir" (tela Produção; nunca automático) → job
   `production.run` na fila `render`, em `apps/agents/src/production/pipeline.ts`, com retomada pelo
   banco (`Production.script/plan/outputs/review`): Roteirista (`writer.ts`, Sonnet 5.5, bíblia no

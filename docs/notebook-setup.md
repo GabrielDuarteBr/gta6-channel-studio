@@ -314,9 +314,11 @@ O `rodar-fase-2.bat` pede essa chave (escondida), testa e grava no `.env`. À m�
 para a Área de Trabalho, pasta `radar-neon-vozes`). Ouça e escolha em **Configurações → Voz do
 Zeca** (ex.: `pt-BR-Chirp3-HD-Charon`). O padrão é `pt-BR-Chirp3-HD-Puck`.
 
-**Modo simulado:** com ele ligado, os clipes usam a voz de teste. Para ouvir a voz do Google num
-clipe, escolha **Google** no formulário do clipe (ou `make zeca VOZ=google`). O aceite usa a voz de
-teste de propósito (o resultado precisa ser sempre igual).
+**Modo simulado:** a voz escolhida em **Configurações → Voz do Zeca** vale também com ele ligado,
+nos clipes e nos vídeos. No modo simulado a voz do Google nunca paga: usa só a cota grátis e, sem a
+chave no `.env` (ou com a cota do mês no fim), sai a voz de teste — a tela **Produção** mostra o
+motivo em cada vídeo. O aceite usa a voz de teste de propósito (o resultado precisa ser sempre
+igual).
 
 ### Jeito rápido: `windows/rodar-fase-2.bat` (recomendado)
 
@@ -829,5 +831,18 @@ no **Windows** (não instale driver NVIDIA dentro do Ubuntu).
   Ubuntu-24.04 (passo 3).
 - **Porta 3000 ocupada**: algum outro programa usa a porta. Feche-o ou me avise para mudar a porta.
 - **Lento**: confira se o projeto está em `~/projetos` (e não em `/mnt/c/...`).
+- **Vídeo com voz robótica ou com o Zeca antigo**: abra a tela **Produção**. O quadro "Como os
+  próximos vídeos vão sair" e a linha de cada vídeo dizem o motivo:
+  - *Voz de teste (robótica)*: falta a chave `GOOGLE_TTS_API_KEY` no `.env` (rode o
+    `rodar-fase-2.bat`), a cota grátis do mês acabou ou a voz escolhida em Configurações é a de
+    teste.
+  - *Arte provisória*: a arte do artista foi enviada mas não está em uso. Em **Personagem → Arte do
+    artista**, clique em **Usar esta arte** (ou responda "sim" no fim do `subir-arte-zeca.bat`).
+  - *Roteiro sempre igual e imagens de teste*: é o **modo simulado** (não gasta com o Claude nem
+    com imagens). Para vídeos de verdade, desligue-o em **Configurações → Modo simulado**; passa a
+    custar, dentro do teto diário (padrão R$ 5).
+  - Vídeo que já ficou pronto não muda sozinho: depois de ajustar, clique em **Produzir de novo**
+    no vídeo (aparece enquanto ele não foi aprovado para publicar; o antigo é cancelado e o novo
+    conta no limite diário).
 - **Proxy corporativo** bloqueando o build: coloque o certificado da empresa em
   `infra/docker/extra-ca.local.pem` e descomente `EXTRA_CA_CERT` no `.env`.

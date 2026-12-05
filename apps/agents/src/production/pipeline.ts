@@ -23,7 +23,7 @@ import type { ObjectStore } from '@studio/storage';
 import { z } from 'zod';
 import { artForRender } from '../character/art';
 import { MediaService, RenderService, type RenderReport } from '../character/services';
-import { recordTts, ttsForClip } from '../character/tts';
+import { chooseTts, recordTts, voiceOverride } from '../character/tts';
 import { budgetStatus, costRecorder } from '../research/ledger';
 import { resolveSceneImages } from './art';
 import { reviewVideo, type ReviewVerdict } from './review';
@@ -41,7 +41,10 @@ export const productionJobSchema = z.object({
   productionId: z.string().min(8).max(40),
   /** Só para o aceite/teste do dono: produz de verdade mesmo com o modo simulado ligado. */
   real: z.boolean().optional(),
+  /** Só para os aceites: voz de teste (sem rede, sem gastar cota, resultado sempre igual). */
+  testVoice: z.boolean().optional(),
 });
+export type ProductionRunOptions = Omit<z.infer<typeof productionJobSchema>, 'productionId'>;
 
 export interface ProductionContext {
   prisma: PrismaClient;
@@ -77,6 +80,8 @@ interface VoiceState {
   segments: Array<{ start: number; end: number }>;
   mouthCues: Array<{ start: number; end: number; value: string }>;
   provider: string;
+  /** Por que saiu a voz de teste em vez da de Configurações (sem chave, cota no fim). */
+  note?: string;
 }
 interface PlanState {
   art?: ArtState;
@@ -92,6 +97,11 @@ interface Outputs {
   thumbnail?: string | null;
   durationSec?: number;
   originalRatio?: number;
+  /** Versão da arte do artista usada no render (null = arte provisória). */
+  artVersion?: number | null;
+  /** Voz usada ('google' ou 'fake') e, se caiu para a de teste, o motivo. */
+  voice?: string;
+  voiceNote?: string;
 }
 
 const json = (v: unknown) => v as Prisma.InputJsonValue;
@@ -115,7 +125,7 @@ export interface ProductionResult {
 export async function runProduction(
   ctx: ProductionContext,
   productionId: string,
-  opts: { real?: boolean } = {},
+  opts: ProductionRunOptions = {},
 ): Promise<ProductionResult> {
   const { prisma, log } = ctx;
   const now = ctx.now?.() ?? new Date();
@@ -297,16 +307,18 @@ export async function runProduction(
       await savePlan();
     }
 
-    // 3) Voz (uma vez por roteiro: as correções do Revisor não mexem nas falas)
-    if (!state.voice) {
-      await setStatus(prisma, prod.id, { status: 'VOICE', step: 'voz e boca sincronizada' });
-      const tts =
-        ctx.tts ??
-        (await ttsForClip(prisma, {
+    // 3) Voz (uma vez por roteiro: as correções do Revisor não mexem nas falas). Se a voz guardada
+    // é a de teste e agora dá para usar a do Google (nova tentativa depois de configurar), refaz.
+    const voiceChoice = ctx.tts
+      ? { tts: ctx.tts }
+      : await chooseTts(prisma, {
           mediaUrl: ctx.mediaUrl,
           googleApiKey: ctx.googleTtsKey,
-          ...(opts.real ? { override: settings.character.ttsProvider } : {}),
-        }));
+          ...voiceOverride(opts, settings.character.ttsProvider),
+        });
+    if (!state.voice || (state.voice.provider === 'fake' && voiceChoice.tts.id === 'google')) {
+      await setStatus(prisma, prod.id, { status: 'VOICE', step: 'voz e boca sincronizada' });
+      const { tts } = voiceChoice;
       const combined = combineScriptLines(script);
       const voiced: Array<{ path: string; pauseAfterMs: number }> = [];
       for (const [i, seg] of combined.parsed.segments.entries()) {
@@ -334,7 +346,9 @@ export async function runProduction(
         segments: track.segments,
         mouthCues: lips.mouthCues,
         provider: tts.id,
+        ...(voiceChoice.note ? { note: voiceChoice.note } : {}),
       };
+      if (voiceChoice.note) log.warn({ productionId: prod.id }, voiceChoice.note);
       await savePlan();
     }
 
@@ -426,6 +440,9 @@ export async function runProduction(
       thumbnails: thumbs,
       durationSec: plan.durationSec,
       originalRatio: 1,
+      artVersion: art?.version ?? null,
+      voice: state.voice.provider,
+      ...(state.voice.note ? { voiceNote: state.voice.note } : {}),
     };
     const prevReports =
       ((

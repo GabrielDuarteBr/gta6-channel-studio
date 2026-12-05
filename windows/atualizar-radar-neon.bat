@@ -311,7 +311,7 @@ name=@@VIDEO@@
 voz=@@VOZ@@
 COMPOSE="docker compose -f infra/docker-compose.yml --env-file .env"
 echo "  Gerando o clipe (voz, bocas e render; uns 2 a 5 minutos)..."
-if [ "$voz" = google ]; then out=$(make zeca VOZ=google 2>&1); else out=$(make zeca 2>&1); fi
+out=$(make zeca VOZ="$voz" 2>&1)
 echo "$out" | grep -E '^(Vídeo|Expressões|❌)' | sed 's/^/  /'
 video=$(echo "$out" | grep -E '^\{"resumo"' | tail -1 | python3 -c 'import json,sys; print(json.load(sys.stdin).get("resumo",{}).get("video",""))' 2>/dev/null)
 if [ -n "$video" ] && $COMPOSE cp "render:/data/work/$video" "$desk/$name" >/dev/null 2>&1; then
@@ -401,7 +401,7 @@ Write-Step 'Clipe de teste do Zeca com o jeito novo (opcional)'
 Write-Info 'Roteiro: "Bora, que tem novidade no radar! ... Isso é rumor, hein, calma lá. ... Faz sentido isso?"'
 Write-Info 'Usa a arte em uso (a provisória, até você ativar a do artista) e as expressões novas.'
 if (Read-YesNo 'Gerar o clipe agora?' $true) {
-  $voz = 'padrao'
+  $voz = 'fake'
   $status = Get-LinuxScriptOutput 'status-chaves.sh' $LinuxKeyStatus @{ PROJECT = $ProjectRel }
   if ($status -contains 'GOOGLE_TTS_API_KEY=definida') {
     Write-Info 'Com a voz do Google (Chirp 3 HD), o clipe usa ~250 caracteres da cota grátis mensal (R$ 0,00).'

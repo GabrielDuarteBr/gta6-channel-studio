@@ -9,7 +9,7 @@ export const CLIP_JOB = 'character.clip';
 export interface ClipRequest {
   script: string;
   layout: 'landscape' | 'vertical';
-  /** Voz pedida pelo dono neste clipe (vale mesmo com o modo simulado ligado). */
+  /** Voz pedida pelo dono neste clipe; sem isto, a de Configurações. */
   tts?: 'fake' | 'google';
   /** Testar uma versão da arte do artista (rascunho); sem isto, a ativa. */
   artVersion?: number;

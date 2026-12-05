@@ -62,7 +62,7 @@ run() {
   if [[ "$(get "$Y" 'd["youtube"]["refused"]')" == "True" ]]; then pass "Importar do YouTube: recusado (regra 1)"; else fail "O link do YouTube não foi recusado"; fi
 
   step "4. Short de react (simulado)"
-  r=$(react --produzir); echo "$r" | grep -v '^{' | tail -14
+  r=$(react --produzir --voz-teste); echo "$r" | grep -v '^{' | tail -14
   R=$(last_json "$r" react)
   [[ -z "$R" ]] && R='{"react":{}}'
   react_id=$(get "$R" 'd["react"].get("id","")')

@@ -31,7 +31,7 @@ run() {
   if make up; then pass "Pilha do notebook no ar (make up)"; else fail "make up falhou"; fi
 
   step "2. Vídeo pronto para aprovar"
-  p=$($COMPOSE exec -T agents node_modules/.bin/tsx src/scripts/produce.ts --formato=SHORT 2>&1)
+  p=$($COMPOSE exec -T agents node_modules/.bin/tsx src/scripts/produce.ts --formato=SHORT --voz-teste 2>&1)
   echo "$p" | grep -v '^{' | tail -6
   P=$(last_json "$p" producao)
   if [[ "$(get "$P" 'd["producao"].get("status")')" == "READY" ]]; then

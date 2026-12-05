@@ -43,14 +43,14 @@ export async function runProductionJob(
   raw: unknown,
   attempt: { made: number; max: number } = { made: 0, max: 1 },
 ): Promise<ProductionResult> {
-  const { productionId, real } = productionJobSchema.parse(raw);
+  const { productionId, ...runOpts } = productionJobSchema.parse(raw);
   try {
     const prod = await ctx.prisma.production.findUniqueOrThrow({
       where: { id: productionId },
       select: { kind: true },
     });
     const run = prod.kind === 'REACT' ? runReactProduction : runProduction;
-    return await run(ctx, productionId, real ? { real } : {});
+    return await run(ctx, productionId, runOpts);
   } catch (err) {
     const permanent = isPermanent(err);
     const last = permanent || attempt.made + 1 >= attempt.max;

@@ -1,11 +1,12 @@
-import { currentFx, getAllSettings, getPrisma } from '@studio/db';
+import { activeCharacterArt, currentFx, getAllSettings, getPrisma } from '@studio/db';
+import { formatBrl } from '@studio/shared';
 import type { Metadata } from 'next';
 import { LiveRefresh } from '@/components/live-refresh';
 import { PageHeader } from '@/components/page-header';
 import { Badge, Card, CardDescription, CardTitle } from '@/components/ui/card';
-import { listProductions, queuedStories, startedToday } from '@/server/production';
+import { canRedo, listProductions, queuedStories, startedToday } from '@/server/production';
 import { cancelProductionAction, retryProductionAction } from './actions';
-import { ProduceForm } from './forms';
+import { ProduceForm, RedoForm } from './forms';
 
 export const metadata: Metadata = { title: 'Produção' };
 export const dynamic = 'force-dynamic';
@@ -45,6 +46,10 @@ interface Outputs {
   credit?: string;
   layout?: string;
   audioMode?: string;
+  /** Com que arte (null = provisória) e com que voz o vídeo saiu. */
+  artVersion?: number | null;
+  voice?: string;
+  voiceNote?: string;
 }
 interface Verdict {
   approved: boolean;
@@ -110,14 +115,23 @@ function columnOf(p: {
 
 export default async function ProductionPage() {
   const prisma = getPrisma();
-  const [stories, productions, settings, longToday, shortsToday, fx] = await Promise.all([
-    queuedStories(),
-    listProductions(),
-    getAllSettings(prisma),
-    startedToday('LONG'),
-    startedToday('SHORT'),
-    currentFx(prisma),
-  ]);
+  const [stories, productions, settings, longToday, shortsToday, fx, activeArt] = await Promise.all(
+    [
+      queuedStories(),
+      listProductions(),
+      getAllSettings(prisma),
+      startedToday('LONG'),
+      startedToday('SHORT'),
+      currentFx(prisma),
+      activeCharacterArt(prisma),
+    ],
+  );
+  const simulation = settings['mode.simulation'];
+  const voice = settings.character;
+  const voiceLabel =
+    voice.ttsProvider === 'google'
+      ? `Voz: Google ${voice.googleVoice.split('-').pop()}`
+      : 'Voz de teste (robótica)';
   const itemIds = productions.flatMap((p) =>
     ((p.script as { lines?: ScriptLine[] } | null)?.lines ?? []).flatMap((l) => l.sourceIds),
   );
@@ -136,14 +150,51 @@ export default async function ProductionPage() {
         actions={
           <div className="flex items-center gap-3">
             <LiveRefresh src="/api/production/stream" />
-            {settings['mode.simulation'] ? (
-              <Badge tone="warn">Modo simulado: roteiro, imagens e voz de teste</Badge>
+            {simulation ? (
+              <Badge tone="warn">Modo simulado: roteiro e imagens de teste</Badge>
             ) : (
               <Badge tone="info">Modo real (custa)</Badge>
             )}
+            <Badge tone={voice.ttsProvider === 'google' ? 'ok' : 'warn'} data-testid="voz-producao">
+              {voiceLabel}
+            </Badge>
+            <Badge tone={activeArt ? 'ok' : 'warn'} data-testid="arte-producao">
+              {activeArt ? `Arte do artista v${activeArt.version}` : 'Arte provisória'}
+            </Badge>
           </div>
         }
       />
+
+      {simulation || !activeArt ? (
+        <Card className="mb-4 border-sunset/40" data-testid="aviso-producao">
+          <CardTitle>Como os próximos vídeos vão sair</CardTitle>
+          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-haze-300">
+            {simulation ? (
+              <li>
+                <strong className="text-sunset">Modo simulado ligado:</strong> o roteiro é um modelo
+                fixo de teste (sempre as mesmas falas) e as imagens também são de teste, sem gastar
+                nada com o Claude nem com imagens. A voz segue Configurações → Voz do Zeca (a do
+                Google só dentro da cota grátis). Para roteiro escrito pelo Claude e imagens de
+                verdade, desligue o modo simulado em{' '}
+                <a href="/configuracoes" className="text-neon-cyan underline">
+                  Configurações
+                </a>{' '}
+                (passa a custar, dentro do teto de {formatBrl(settings.budget.dailyBrl)} por dia).
+              </li>
+            ) : null}
+            {!activeArt ? (
+              <li>
+                <strong className="text-sunset">Arte provisória:</strong> nenhuma arte do artista
+                está em uso, então o Zeca sai com o desenho provisório. Para usar a do artista:{' '}
+                <a href="/personagem" className="text-neon-cyan underline">
+                  Personagem → Arte do artista
+                </a>{' '}
+                → &quot;Usar esta arte&quot;.
+              </li>
+            ) : null}
+          </ul>
+        </Card>
+      ) : null}
 
       <Card className="mb-4">
         <CardTitle>Esteira</CardTitle>
@@ -230,7 +281,17 @@ export default async function ProductionPage() {
             const last = reviews.at(-1);
             const reports = (p.renderReport as RenderRound[] | null) ?? [];
             const lastReport = reports.at(-1);
-            const plan = p.plan as { art?: { notes?: string[] } } | null;
+            const plan = p.plan as {
+              art?: { notes?: string[] };
+              voice?: { provider?: string; note?: string };
+            } | null;
+            // Vídeos antigos não guardavam a voz nas saídas: o plano da notícia guarda.
+            const usedVoice =
+              out.voice ??
+              (['google', 'fake'].includes(plan?.voice?.provider ?? '')
+                ? plan?.voice?.provider
+                : undefined);
+            const usedNote = out.voiceNote ?? plan?.voice?.note;
             const lines = (p.script as { lines?: ScriptLine[] } | null)?.lines ?? [];
             const inProgress = ![
               'READY',
@@ -268,6 +329,22 @@ export default async function ProductionPage() {
                     p.sourceAsset?.title ??
                     'Short de react'}
                 </p>
+                {out.video && (usedVoice || out.artVersion !== undefined) ? (
+                  <p className="mt-1 text-xs text-haze-400" data-testid="voz-arte-video">
+                    {usedVoice ? (
+                      <span className={usedVoice === 'google' ? 'text-palm' : 'text-sunset'}>
+                        {usedVoice === 'google' ? 'Voz do Google' : 'Voz de teste (robótica)'}
+                      </span>
+                    ) : null}
+                    {usedVoice && out.artVersion !== undefined ? ' · ' : null}
+                    {out.artVersion !== undefined ? (
+                      <span className={out.artVersion ? 'text-palm' : 'text-sunset'}>
+                        {out.artVersion ? `arte do artista v${out.artVersion}` : 'arte provisória'}
+                      </span>
+                    ) : null}
+                    {usedNote ? <span className="block text-sunset">{usedNote}</span> : null}
+                  </p>
+                ) : null}
                 {p.step ? <p className="text-xs text-haze-400">{p.step}</p> : null}
                 {p.error ? (
                   <p className="text-xs text-alert" data-testid="erro-producao">
@@ -416,6 +493,7 @@ export default async function ProductionPage() {
                       </button>
                     </form>
                   ) : null}
+                  {canRedo(p) ? <RedoForm productionId={p.id} /> : null}
                   {inProgress ? (
                     <form action={cancelProductionAction}>
                       <input type="hidden" name="productionId" value={p.id} />

@@ -39,11 +39,11 @@ run() {
   if make up; then pass "Pilha do notebook no ar (make up)"; else fail "make up falhou"; fi
 
   step "2a. História da Pauta → Short 9:16 (simulado)"
-  s=$(produce --formato=SHORT)
+  s=$(produce --formato=SHORT --voz-teste)
   if [[ "$s" == *"nenhuma história pode virar vídeo"* ]]; then
     echo "Sem história disponível: coletando notícias agora..."
     make coletar >/dev/null 2>&1 || true
-    s=$(produce --formato=SHORT)
+    s=$(produce --formato=SHORT --voz-teste)
   fi
   echo "$s" | grep -v '^{' | tail -15
   S=$(last_json "$s" producao)
@@ -65,7 +65,7 @@ run() {
   fi
 
   step "2b. Vídeo longo 16:9 (simulado)"
-  l=$(produce --formato=LONG)
+  l=$(produce --formato=LONG --voz-teste)
   echo "$l" | grep -v '^{' | tail -15
   L=$(last_json "$l" producao)
   [[ -z "$L" ]] && L='{"producao":{}}'

@@ -6,6 +6,7 @@
  *                          a importação e a análise (transcrição, fala, música)
  *   --produzir [--real]    produz um Short de react pela fila e espera (--real: Claude e voz
  *                          de verdade mesmo com o modo simulado; respeita o teto de gasto)
+ *     [--voz-teste]        voz de teste (espeak) em vez da de Configurações (o aceite usa)
  *   --repetir=<produção>   renderiza de novo e compara os quadros (render repetível)
  *   --sem-permissao        suspende a permissão, tenta produzir (tem de parar) e reativa
  *   --youtube              tenta importar um link do YouTube (tem de ser recusado)
@@ -33,6 +34,7 @@ import {
   serviceUrlsEnvSchema,
 } from '@studio/shared';
 import { S3ObjectStore } from '@studio/storage';
+import { artOfOutputs } from '../character/art';
 import { MediaService, RenderService } from '../character/services';
 import { runHunt } from '../partners/hunter';
 import { productionJobId } from '../production/job';
@@ -190,7 +192,7 @@ async function waitProduction(id: string, timeoutMs = 45 * 60_000) {
   }
 }
 
-async function produce(real: boolean) {
+async function produce(real: boolean, testVoice: boolean) {
   const { partner, asset } = await testAsset();
   const prod = await prisma.production.create({
     data: {
@@ -207,7 +209,7 @@ async function produce(real: boolean) {
   const queue = createQueue('render', connection);
   await queue.add(
     PRODUCTION_JOB,
-    { productionId: prod.id, ...(real ? { real: true } : {}) },
+    { productionId: prod.id, ...(real ? { real: true } : {}), ...(testVoice ? { testVoice } : {}) },
     { jobId: productionJobId(prod.id), attempts: 2 },
   );
   await queue.close();
@@ -255,13 +257,15 @@ async function rerender(productionId: string) {
   const plan = (p.plan as { plan?: ReactPlan } | null)?.plan;
   const video = (p.outputs as { video?: string } | null)?.video;
   if (!plan || !video) throw new Error('produção sem vídeo pronto');
+  // Mesma arte do primeiro render (a do artista daquela versão ou a provisória).
+  const art = await artOfOutputs(prisma, new S3ObjectStore(env), p.outputs);
   const render = new RenderService(env.RENDER_URL);
   const media = new MediaService(env.MEDIA_URL);
   const out = video.replace(/react\.mp4$/, 'react-repetido.mp4');
   console.log(`Renderizando de novo ${video} → ${out}...`);
   await render.render({
     composition: 'ReactShort',
-    props: { plan, provisional: true },
+    props: { plan, provisional: !art, art },
     output: out,
     vertical: true,
     height: plan.width as 720 | 1080,
@@ -297,7 +301,7 @@ async function withoutPermission() {
     const queue = createQueue('render', connection);
     await queue.add(
       PRODUCTION_JOB,
-      { productionId: prod.id },
+      { productionId: prod.id, testVoice: true },
       { jobId: productionJobId(prod.id), attempts: 2 },
     );
     await queue.close();
@@ -331,7 +335,7 @@ async function main() {
     );
     console.log(JSON.stringify({ preparar: r }));
   } else if (flag('produzir')) {
-    const r = await produce(flag('real'));
+    const r = await produce(flag('real'), flag('voz-teste'));
     console.log(
       `Status: ${r.status} · clipe ${Math.round(Number(r.clipRatio ?? 0) * 100)}% · comentário ${Math.round(Number(r.commentRatio ?? 0) * 100)}% · custo ${formatBrl(r.costBrl)}`,
     );

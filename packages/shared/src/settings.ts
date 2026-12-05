@@ -63,8 +63,8 @@ export const SETTINGS = {
     .default({ intervalMinutes: 30, windowHours: 72, youtubeSearchesPerDay: 4 }),
 
   /**
-   * Personagem (Fase 2). Voz: 'fake' (espeak, teste) ou 'google' (Chirp 3 HD). Com o modo
-   * simulado ligado, os clipes usam a voz de teste (salvo pedido explícito no clipe).
+   * Personagem (Fase 2). Voz: 'fake' (espeak, teste) ou 'google' (Chirp 3 HD). Vale também no
+   * modo simulado, onde a do Google nunca paga (sem chave ou sem cota, sai a de teste).
    * A trava para em 95% da cota grátis do mês, a não ser que o dono libere pagar.
    */
   character: z

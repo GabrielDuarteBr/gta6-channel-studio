@@ -40,13 +40,14 @@ function Feedback({ state }: { state: ActionState }) {
 export function ClipForm({
   demoScript,
   allowedTags,
-  defaultVoice,
+  configuredVoice,
   defaultLayout,
   artOptions = [],
 }: {
   demoScript: string;
   allowedTags: string[];
-  defaultVoice: 'fake' | 'google';
+  /** Voz de Configurações → Voz do Zeca (a opção padrão do clipe). */
+  configuredVoice: 'fake' | 'google';
   defaultLayout: 'landscape' | 'vertical';
   /** Versões da arte do artista que podem ser testadas (rascunhos). */
   artOptions?: Array<{ version: number; label: string }>;
@@ -78,7 +79,10 @@ export function ClipForm({
         </div>
         <div className="w-56 space-y-1.5">
           <Label htmlFor="clip-tts">Voz</Label>
-          <Select id="clip-tts" name="tts" defaultValue={defaultVoice}>
+          <Select id="clip-tts" name="tts" defaultValue="">
+            <option value="">
+              A de Configurações ({configuredVoice === 'google' ? 'Google' : 'teste'})
+            </option>
             <option value="google">Google Chirp 3 HD (real)</option>
             <option value="fake">Voz de teste (robótica, grátis)</option>
           </Select>

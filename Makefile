@@ -56,7 +56,7 @@ owner: .env ## Cria/recria o dono do painel (e-mail, senha e 2FA)
 coletar: .env ## Coleta notícias agora e mostra o resultado por fonte
 	$(COMPOSE) exec -T agents node_modules/.bin/tsx src/scripts/collect-now.ts
 
-zeca: .env ## Clipe de teste do Zeca; ROTEIRO="...", VERTICAL=1, VOZ=google, ARTE=<versão da arte do artista>, DUAS=1 (2 renders comparados)
+zeca: .env ## Clipe de teste do Zeca; ROTEIRO="...", VERTICAL=1, VOZ=google|fake (padrão: a de Configurações), ARTE=<versão da arte do artista>, DUAS=1 (2 renders comparados)
 	$(COMPOSE) exec -T -e ROTEIRO agents node_modules/.bin/tsx src/scripts/character-clip.ts $(if $(VERTICAL),--vertical,) $(if $(VOZ),--voz $(VOZ),) $(if $(ARTE),--arte $(ARTE),) $(if $(DUAS),--duas-vezes,)
 
 arte: .env ## Envia a arte do artista sem o painel: ZIP=<.zip> ARTISTA="..." PROVA="..." (PROVA_ARQUIVO=, PESCOCO=37,57, OMBRO=80,44, ATIVAR=1)

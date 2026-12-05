@@ -6,11 +6,13 @@ import { channelDay, createLogger } from '@studio/shared';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { runClipJob } from '../src/character/job';
 import {
+  chooseTts,
   googleCharsThisMonth,
   paidCostUsd,
   recordTts,
   TtsQuotaError,
   ttsForClip,
+  voiceOverride,
 } from '../src/character/tts';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -43,13 +45,66 @@ d('voz do clipe: escolha, trava e ledger', () => {
   });
   afterAll(() => prisma.$disconnect());
 
-  it('modo simulado ligado = voz de teste; pedido explícito no clipe = Google', async () => {
+  it('a voz de Configurações vale também no modo simulado; pedido explícito manda', async () => {
     await setSetting(prisma, 'mode.simulation', true, 'owner');
     const opts = { mediaUrl: 'http://m', googleApiKey: 'AIza-teste' };
+    const sim = await chooseTts(prisma, opts);
+    expect(sim.tts.id).toBe('google');
+    expect(sim.note).toBeUndefined();
+    expect((await ttsForClip(prisma, { ...opts, override: 'fake' })).id).toBe('fake');
+    await setSetting(prisma, 'character', { ...character, ttsProvider: 'fake' }, 'owner');
     expect((await ttsForClip(prisma, opts)).id).toBe('fake');
     expect((await ttsForClip(prisma, { ...opts, override: 'google' })).id).toBe('google');
+    await setSetting(prisma, 'character', character, 'owner');
     await setSetting(prisma, 'mode.simulation', false, 'owner');
     expect((await ttsForClip(prisma, opts)).id).toBe('google');
+  });
+
+  it('modo simulado: sem chave ou sem cota grátis, sai a voz de teste com o motivo', async () => {
+    await setSetting(prisma, 'mode.simulation', true, 'owner');
+    const noKey = await chooseTts(prisma, { mediaUrl: 'http://m' });
+    expect(noKey.tts.id).toBe('fake');
+    expect(noKey.note).toMatch(/GOOGLE_TTS_API_KEY/);
+    await prisma.costLedger.create({
+      data: {
+        dayKey: channelDay(),
+        provider: 'tts',
+        model: 'google:x',
+        task: 't',
+        characters: 950, // 95% de 1000
+        costUsd: 0,
+      },
+    });
+    const noQuota = await chooseTts(prisma, { mediaUrl: 'http://m', googleApiKey: 'k' });
+    expect(noQuota.tts.id).toBe('fake');
+    expect(noQuota.note).toMatch(/cota grátis/);
+  });
+
+  it('modo simulado nunca paga a voz, mesmo com "permitir pagar" ligado', async () => {
+    await setSetting(prisma, 'mode.simulation', true, 'owner');
+    await setSetting(prisma, 'character', { ...character, allowPaid: true }, 'owner');
+    await prisma.costLedger.create({
+      data: {
+        dayKey: channelDay(),
+        provider: 'tts',
+        model: 'google:x',
+        task: 't',
+        characters: 900,
+        costUsd: 0,
+      },
+    });
+    const { tts } = await chooseTts(prisma, { mediaUrl: 'http://m', googleApiKey: 'k' });
+    expect(tts.id).toBe('google');
+    const guard = (tts as unknown as { inner: { opts: { guard: (n: number) => Promise<void> } } })
+      .inner.opts.guard;
+    await expect(guard(100)).rejects.toThrow(/modo simulado não paga/);
+    await guard(40);
+  });
+
+  it('aceite pede a voz de teste; REAL=1 usa a de Configurações', () => {
+    expect(voiceOverride({ testVoice: true, real: true }, 'google')).toEqual({ override: 'fake' });
+    expect(voiceOverride({ real: true }, 'google')).toEqual({ override: 'google' });
+    expect(voiceOverride({}, 'google')).toEqual({});
   });
 
   it('sem chave, a voz do Google não é usada e a mensagem diz o que configurar', async () => {

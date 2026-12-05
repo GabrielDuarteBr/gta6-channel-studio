@@ -325,6 +325,47 @@ d('produção de vídeo de notícia (pipeline)', () => {
     expect(saved.error).toMatch(/revogados/);
   });
 
+  it('nova tentativa depois de configurar a voz do Google: refaz a voz que era a de teste', async () => {
+    const story = await seedStory();
+    const prod = await prisma.production.create({
+      data: { storyId: story.id, format: 'SHORT', status: 'QUEUED', createdBy: 'owner' },
+    });
+    // 1ª passada com a voz de teste; cai no render.
+    const ctx = ctxWith();
+    ctx.render!.render = async () => {
+      throw new Error('container caiu');
+    };
+    await expect(runProduction(ctx, prod.id)).rejects.toThrow('container caiu');
+    const before = await prisma.production.findUniqueOrThrow({ where: { id: prod.id } });
+    expect((before.plan as { voice?: { provider: string } }).voice?.provider).toBe('fake');
+
+    // Nova tentativa: agora a voz escolhida é a do Google → as falas são refeitas com ela.
+    const spoken: string[] = [];
+    const google: TtsProvider = {
+      id: 'google',
+      label: 'Google',
+      real: true,
+      synthesize: async (req) => {
+        spoken.push(req.text);
+        return {
+          path: req.out,
+          durationSec: 1,
+          chars: req.text.length,
+          costUsd: 0,
+          provider: 'google',
+        };
+      },
+    };
+    const retry = ctxWith({ tts: google });
+    expect((await runProduction(retry, prod.id)).status).toBe('READY');
+    expect(spoken.length).toBeGreaterThan(0);
+    const saved = await prisma.production.findUniqueOrThrow({ where: { id: prod.id } });
+    expect((saved.plan as { voice?: { provider: string } }).voice?.provider).toBe('google');
+    // O painel mostra com que voz e com que arte o vídeo saiu (sem arte ativa = provisória).
+    expect(saved.outputs).toMatchObject({ voice: 'google', artVersion: null });
+    expect(retry.renders[0]!.props).toMatchObject({ provisional: true, art: null });
+  });
+
   it('sem chave da voz do Google (modo real): falha de vez com o que configurar', async () => {
     const story = await seedStory();
     await setSetting(prisma, 'mode.simulation', false, 'owner');

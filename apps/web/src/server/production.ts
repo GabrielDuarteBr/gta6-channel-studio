@@ -3,6 +3,7 @@ import { assertCanPromoteStory, assertDailyLimit, type ContentFlags } from '@stu
 import { PRODUCTION_JOB } from '@studio/production';
 import { createQueue, deterministicJobId, redisConnection } from '@studio/queue';
 import { channelDay, parseEnv, redisEnvSchema } from '@studio/shared';
+import { startReact } from './partners';
 
 /** Histórias que a Pauta mandou virar vídeo e ainda não têm produção ativa. */
 export async function queuedStories() {
@@ -78,11 +79,16 @@ async function enqueue(productionId: string): Promise<void> {
  * "Produzir": confere a política da história e o limite diário, cria a produção e põe na
  * fila (o agents faz roteiro, imagens, voz, render e revisão). Lança PolicyViolation.
  */
-export async function startProduction(storyId: string, actor = 'owner'): Promise<string> {
+export async function startProduction(
+  storyId: string,
+  actor = 'owner',
+  formatOverride?: ProductionFormat,
+): Promise<string> {
   const prisma = getPrisma();
   const settings = await getAllSettings(prisma);
   const story = await prisma.story.findUniqueOrThrow({ where: { id: storyId } });
-  const format: ProductionFormat = story.status === 'QUEUED_SHORT' ? 'SHORT' : 'LONG';
+  const format: ProductionFormat =
+    formatOverride ?? (story.status === 'QUEUED_SHORT' ? 'SHORT' : 'LONG');
   assertCanPromoteStory(
     {
       flags: story.flags as Partial<ContentFlags> | null,
@@ -111,6 +117,51 @@ export async function startProduction(storyId: string, actor = 'owner'): Promise
     details: { storyId, format },
   });
   return prod.id;
+}
+
+/** Publicação que ainda vai (ou já foi) ao ar: o vídeo não pode ser trocado por aqui. */
+const LIVE_PUBLICATION = ['QUEUED', 'UPLOADING', 'SCHEDULED', 'PUBLISHED', 'MANUAL'];
+
+/** Um vídeo pronto pode ser produzido de novo enquanto não foi aprovado para publicar. */
+export function canRedo(p: { status: string; publication: { status: string } | null }): boolean {
+  return (
+    p.status === 'READY' && !(p.publication && LIVE_PUBLICATION.includes(p.publication.status))
+  );
+}
+
+/**
+ * "Produzir de novo": refaz do zero um vídeo pronto (ainda não aprovado) com as configurações de
+ * agora (modo, voz, arte). Passa pelas mesmas conferências do "Produzir" (política da história ou
+ * permissão do parceiro, limite diário) e só então cancela o antigo. Lança PolicyViolation.
+ */
+export async function redoProduction(id: string, actor = 'owner'): Promise<string> {
+  const prisma = getPrisma();
+  const prod = await prisma.production.findUniqueOrThrow({
+    where: { id },
+    include: { publication: { select: { status: true } } },
+  });
+  if (!canRedo(prod)) {
+    throw new Error('Só um vídeo pronto e ainda não aprovado para publicar pode ser refeito.');
+  }
+  let newId: string;
+  if (prod.kind === 'REACT') {
+    if (!prod.sourceAssetId) throw new Error('react sem o arquivo do parceiro');
+    newId = await startReact(prod.sourceAssetId);
+  } else {
+    if (!prod.storyId) throw new Error('vídeo sem história');
+    newId = await startProduction(prod.storyId, actor, prod.format);
+  }
+  await prisma.production.update({
+    where: { id },
+    data: { status: 'CANCELED', step: 'substituído por um vídeo novo', finishedAt: new Date() },
+  });
+  await audit(prisma, {
+    actor,
+    action: 'production.redo',
+    target: id,
+    details: { newProductionId: newId },
+  });
+  return newId;
 }
 
 /** Tenta de novo (continua de onde parou: o que já foi feito e pago não é refeito). */

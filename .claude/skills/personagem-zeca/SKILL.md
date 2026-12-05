@@ -11,8 +11,10 @@ description: Como o personagem Zeca Neon é animado (marcações do roteiro, voz
 2. Regra 7: `assertCharacterLine` (`packages/policy/src/character.ts`) — o Zeca nunca diz que é
    humano nem nega ser IA. Sempre antes de gastar voz.
 3. Voz por trecho: `TtsProvider` (`packages/providers`): `google` (Chirp 3 HD, com `CachedTts`) ou
-   `fake` (espeak-ng). Escolha em `apps/agents/src/character/tts.ts` (`ttsForClip`: modo simulado =
-   voz de teste, salvo pedido no clipe), com trava da cota grátis e do teto; `recordTts` grava
+   `fake` (espeak-ng). Escolha em `apps/agents/src/character/tts.ts` (`chooseTts`: a voz de
+   Configurações, também no modo simulado, onde a do Google nunca paga e cai para a de teste com
+   `note` sem chave/cota; pedido explícito no clipe ou `testVoice` dos aceites manda), com trava da
+   cota grátis e do teto; `recordTts` grava
    caracteres e custo real no `CostLedger`.
 4. Trilha: worker-media `/audio/voice-track` junta os trechos com as pausas e devolve início/fim de
    cada um. Bocas: `/lipsync` (Rhubarb `-r phonetic --threads 1`, formas A–H e X).
