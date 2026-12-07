@@ -38,7 +38,7 @@ if grep -Eq "${start}git[[:space:]]+commit" <<<"$cmd"; then
     fi
   else
     # Varredura simples de padrões conhecidos no diff staged
-    if git diff --cached -U0 2>/dev/null | grep -E '^\+' | grep -Eq 'sk-ant-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|ya29\.[0-9A-Za-z_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{30,}'; then
+    if git diff --cached -U0 2>/dev/null | grep -E '^\+' | grep -Eq 'sk-ant-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|AQ\.[0-9A-Za-z_.-]{30,}|ya29\.[0-9A-Za-z_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{30,}'; then
       echo "Bloqueado: o diff staged parece conter uma chave ou token." >&2
       exit 2
     fi

@@ -19,7 +19,9 @@ description: Como uma história da Pauta vira vídeo de notícia (Roteirista, Di
    - `plan.art` — Diretor de arte (`art.ts`). Biblioteca só com manifesto ativo; "gerar" passa por
      `assertImagePromptAllowed` + guia de estilo; reuso pelo prompt; vira mídia `IMAGE_PROVIDER`.
      Imagem recusada pelo filtro, sem `GEMINI_API_KEY` (`MissingKeyImageProvider`) ou mídia sem
-     direitos → cena só com o Zeca + nota (não derruba).
+     direitos → cena só com o Zeca + nota (não derruba). `ProviderError` não temporário (chave
+     recusada, faturamento) → idem, e as cenas seguintes nem tentam (`imagesDown`); só
+     `retryable` (429/5xx) derruba o job para a retentativa do BullMQ.
    - `plan.voice` — voz por trecho (`combineScriptLines`) + trilha + Rhubarb (uma vez por roteiro).
    - render — `buildVideoPlan` → 3ª camada (`assertAssetRenderable` no banco,
      `assertOriginalCommentary`) → `NewsVideo` (mp4) + 3 `Thumbnail` (png, `still: true`).

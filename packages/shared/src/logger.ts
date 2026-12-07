@@ -33,6 +33,7 @@ const SECRET_PATTERNS: RegExp[] = [
   /sk-ant-[A-Za-z0-9_-]{10,}/g, // Anthropic
   /sk-[A-Za-z0-9_-]{20,}/g, // OpenAI e similares
   /AIza[0-9A-Za-z_-]{30,}/g, // Google API key
+  /\bAQ\.[0-9A-Za-z_.~+/=-]{20,}/g, // chave nova do Google AI Studio (Gemini API)
   /ya29\.[0-9A-Za-z_-]{20,}/g, // Google access token
   /1\/\/[0-9A-Za-z_-]{30,}/g, // Google refresh token
   /\b\d{8,10}:[A-Za-z0-9_-]{30,}\b/g, // Telegram bot token

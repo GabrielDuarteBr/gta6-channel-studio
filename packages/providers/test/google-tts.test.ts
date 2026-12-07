@@ -151,8 +151,20 @@ describe('voz do Google (Chirp 3 HD)', () => {
   it('erros do Google viram mensagens claras, sem a chave', () => {
     const body = (status: string, reason: string) => ({ error: { status, details: [{ reason }] } });
     expect(explainGoogleError(400, body('INVALID_ARGUMENT', 'API_KEY_INVALID'))).toMatch(
-      /chave do Google inválida/,
+      /chave do Google recusada/,
     );
+    // chave nova (AQ.) recusada ou incompleta: o Google responde 401 com este motivo
+    expect(
+      explainGoogleError(401, body('UNAUTHENTICATED', 'ACCESS_TOKEN_TYPE_UNSUPPORTED')),
+    ).toMatch(/chave do Google recusada.*configurar-chaves/);
+    expect(
+      explainGoogleError(400, {
+        error: {
+          status: 'FAILED_PRECONDITION',
+          message: 'Imagen API is only accessible to billed users at this time.',
+        },
+      }),
+    ).toMatch(/faturamento/);
     expect(explainGoogleError(403, body('PERMISSION_DENIED', 'SERVICE_DISABLED'))).toMatch(
       /não está ativada/,
     );

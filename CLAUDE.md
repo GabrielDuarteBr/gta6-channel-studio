@@ -113,7 +113,11 @@ infra              Dockerfiles, Compose (notebook, testes, produção), Caddy, S
   para a produção de notícia e de react ANTES de gastar se falta a chave do Claude ou a da voz do
   Google escolhida (`MissingKeysError`, sem retentativa, mensagem com o `.bat` das chaves); sem
   `GEMINI_API_KEY` o Diretor de arte usa `MissingKeyImageProvider` (cena com a Biblioteca ou só o
-  Zeca, motivo nas notas). O `/health` interno dos agentes devolve `keys` (só sim/não) e o painel
+  Zeca, motivo nas notas). Erro não temporário do provedor de imagem (chave recusada, faturamento)
+  também não derruba o vídeo: a cena fica só com o Zeca e as seguintes nem tentam (`imagesDown` em
+  `art.ts`); 429/5xx seguem com retentativa. Chave nova do Google AI Studio começa com `AQ.`
+  (~53 caracteres, com ponto; vai no mesmo `x-goog-api-key`); o logger, o hook e o gitleaks a
+  mascaram. O `/health` interno dos agentes devolve `keys` (só sim/não) e o painel
   mostra o que falta na Produção e na Saúde (`agentKeyStatus`). `outputs` de
   cada vídeo guardam `voice` e `artVersion` (null = arte provisória); "Produzir de novo"
   (`redoProduction`) refaz um vídeo pronto ainda não aprovado com as configurações de agora. `make
@@ -221,7 +225,7 @@ Notebook (Ubuntu no WSL, projeto em `~/projetos/gta6-channel-studio`, nunca em `
 | `make arte` | envia a arte do artista sem o painel (`ZIP=`, `ARTISTA=`, `PROVA=`, `PROVA_ARQUIVO=`, `PESCOCO=`, `OMBRO=`, `ATIVAR=1`); `make arte-ativar V=<n>` ativa. Mesmas conferências do painel (`saveArtPack`); `windows/subir-arte-zeca.bat` |
 | `make vozes` | vozes Chirp 3 HD da chave + amostras (`AMOSTRAS=0` só lista) |
 | `make produzir` | produz um vídeo pela fila e espera (`FORMATO=LONG`, `HISTORIA=`, `REAL=1`) |
-| `make imagens` | modelos de imagem da chave Gemini (`COMPARAR=1` gera o comparativo, pago) |
+| `make imagens` | modelos de imagem da chave Gemini (`TESTE=1` gera 1 imagem com o modelo de Configurações; `COMPARAR=1` gera o comparativo; ambos pagos) |
 | `make accept-3` | aceite da Fase 3 (Short + longo + thumbnails + Revisor, render repetível, direitos; `REAL=1` mede custo) |
 | `make parceiros` | roda o Caçador de parceiros agora (precisa da `YOUTUBE_API_KEY`; só rascunha) |
 | `make accept-5` | aceite da etapa final (Short → Conformidade → aprovação → envio simulado, bloqueio, Comando, diária, YouTube; `ENVIAR=1` faz um envio real privado de teste) |
@@ -231,7 +235,7 @@ Notebook (Ubuntu no WSL, projeto em `~/projetos/gta6-channel-studio`, nunca em `
 | `make accept-1` | aceite da Fase 1 (coleta real + testes); `ESPERAR=1` espera a automática |
 | `make accept-2` | aceite da Fase 2 (clipe 2× com quadros idênticos, Short, testes) |
 | `make reset` | apaga dados locais (pede confirmação) |
-| `windows/configurar-chaves-radar-neon.bat` | (Windows) pede, testa e grava no `.env` as chaves do Claude, imagens, voz e YouTube sem voltar a branch; sobe o estúdio e confere que os agentes receberam |
+| `windows/configurar-chaves-radar-neon.bat` | (Windows, v2) testa as chaves que já estão no `.env` (valor não sai do Ubuntu) e diz o motivo da recusa (T/O/P: testar de novo, outra, pular); pede as que faltam (Gemini aceita `AQ.` do AI Studio e `AIza`); grava sem voltar a branch; sobe, confere nos agentes e oferece 1 imagem de teste (`make imagens TESTE=1`) |
 
 Desenvolvimento com Node local (opcional): `pnpm install`, `pnpm lint`, `pnpm turbo run typecheck
 test`. Testes de integração precisam de `TEST_DATABASE_URL` e `TEST_REDIS_URL` (cada pacote usa o

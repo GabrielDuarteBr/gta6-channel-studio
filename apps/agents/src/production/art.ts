@@ -7,7 +7,7 @@ import {
   type AssetOriginId,
 } from '@studio/policy';
 import type { VideoFormat, VideoScript } from '@studio/production';
-import { ImageBlockedError, ImageUnavailableError, type ImageProvider } from '@studio/providers';
+import { ImageBlockedError, ProviderError, type ImageProvider } from '@studio/providers';
 import { channelDay, type Logger } from '@studio/shared';
 import { addAsset, type ObjectStore } from '@studio/storage';
 import type { MediaService } from '../character/services';
@@ -18,8 +18,9 @@ import type { MediaService } from '../character/services';
  * - "gerar": imagem nova do provedor (Google) com o guia de estilo; vira mídia da Biblioteca
  *   com manifesto automático (provedor + prompt). O mesmo prompt não é gerado (nem pago) 2 vezes;
  * - "zeca": só o personagem.
- * Imagem recusada pelo filtro do provedor, falta da chave das imagens ou mídia sem direitos não
- * derrubam o vídeo: a cena fica só com o Zeca e o motivo vai para as notas.
+ * Imagem recusada pelo filtro do provedor, problema na chave das imagens (falta, recusada, API
+ * desligada, sem faturamento) ou mídia sem direitos não derrubam o vídeo: a cena fica só com o
+ * Zeca e o motivo vai para as notas.
  */
 
 export interface ArtContext {
@@ -98,6 +99,9 @@ export async function resolveSceneImages(
   const credits = new Set<string>();
   const aspectRatio = format === 'SHORT' ? '9:16' : '16:9';
   const provider = providerTag(ctx.images);
+  // Problema de configuração das imagens (sem chave, chave recusada, API desligada, sem
+  // faturamento): não adianta tentar nas outras cenas nem derrubar o vídeo.
+  let imagesDown: string | null = null;
 
   for (const scene of script.scenes) {
     if (scene.visual === 'zeca') {
@@ -130,6 +134,11 @@ export async function resolveSceneImages(
         where: { manifest: { provider, prompt: fullPrompt, status: 'ACTIVE' } },
         include: { manifest: true },
       });
+      if (!asset && imagesDown) {
+        result.notes.push(`cena ${scene.id}: sem imagem nova (${imagesDown}) (só o Zeca)`);
+        result.sceneImages[scene.id] = null;
+        continue;
+      }
       if (!asset) {
         if (ctx.images.real) {
           const b = await ctx.budget();
@@ -175,8 +184,9 @@ export async function resolveSceneImages(
             include: { manifest: true },
           });
         } catch (err) {
-          if (!(err instanceof ImageBlockedError || err instanceof ImageUnavailableError))
-            throw err;
+          // Falha momentânea (limite, servidor fora) sobe: o job tenta de novo mais tarde.
+          if (!(err instanceof ProviderError) || err.retryable) throw err;
+          if (!(err instanceof ImageBlockedError)) imagesDown = err.message;
           result.notes.push(`cena ${scene.id}: ${err.message} (só o Zeca)`);
           result.sceneImages[scene.id] = null;
           continue;

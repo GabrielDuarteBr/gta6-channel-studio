@@ -375,7 +375,19 @@ fica pronto na tela **Produção** para você ver.
 
 ### 11.1 Chave das imagens: Gemini API (navegador do Windows, ~5 min)
 
-Mesmo projeto `radar-neon` e mesmo faturamento da voz (seção 10.1). Nada de conta nova.
+Dá para criar de dois jeitos; os dois servem para o estúdio.
+
+**A) Pelo Google AI Studio (mais fácil).** A chave nova começa com **`AQ.`** (cerca de 53
+caracteres, com um ponto depois do `AQ`). Esse é o formato atual do AI Studio, não é erro.
+
+1. Abra https://aistudio.google.com/app/apikey e entre com a mesma conta Google da voz.
+2. **Create API key** → escolha o projeto `radar-neon` (o mesmo da voz) → copie pelo botão de copiar.
+   **Não cole no chat.**
+3. **Faturamento:** para **gerar** imagens (Imagen) o projeto precisa de faturamento ativado. Se
+   aparecer **Set up billing** ao lado da chave, clique e vincule a conta de faturamento da seção
+   10.1. Sem faturamento, a chave lista os modelos, mas cada imagem falha.
+
+**B) Pelo Google Cloud (como a voz).** Mesmo projeto `radar-neon` e mesmo faturamento da seção 10.1.
 
 1. Abra https://console.cloud.google.com e confira o projeto `radar-neon` no topo.
 2. Menu ☰ → **APIs e serviços** → **Biblioteca** → procure **Generative Language API** →
@@ -383,7 +395,15 @@ Mesmo projeto `radar-neon` e mesmo faturamento da voz (seção 10.1). Nada de co
 3. Menu ☰ → **APIs e serviços** → **Credenciais** → **Criar credenciais** → **Chave de API**.
    **Restrições de API** → **Restringir chave** → marque só **Generative Language API** →
    **Salvar**. Copie a chave (começa com `AIza`). **Não cole no chat.**
-4. O alerta de orçamento da seção 10.1 já cobre as imagens (é o mesmo faturamento).
+
+Nos dois casos, o alerta de orçamento da seção 10.1 já cobre as imagens (é o mesmo faturamento).
+A chave `AQ.` do AI Studio é só da Gemini API: para a voz (10.1) e o YouTube (9.2) use chaves
+`AIza` do Google Cloud.
+
+Para colocar a chave, use o `windows/configurar-chaves-radar-neon.bat` (seção "Colocar ou trocar
+as chaves de API"). Ele testa a chave, diz o que está errado (chave recusada, API desativada,
+restrição, faturamento) e, no fim, pode gerar **1 imagem de teste** (~R$ 0,12) para confirmar
+tudo, inclusive o faturamento. Sem o `.bat`: `make imagens TESTE=1`.
 
 Preço aproximado por imagem (sites de comparação, nov/2026; confira no console): **Imagen 4 Fast
 ~R$ 0,12**, Gemini Flash Lite Image ~R$ 0,20, Gemini Flash Image ("Nano Banana 2") ~R$ 0,40
@@ -779,13 +799,26 @@ Dê dois cliques no `configurar-chaves-radar-neon.bat` (não precisa de administ
 1. confere o Ubuntu, o projeto e o Docker Desktop (liga o Docker se estiver fechado);
 2. traz os commits novos da mesma branch do `atualizar-radar-neon.bat` (**não** volta o projeto
    para uma fase antiga, como fariam os `rodar-fase-N.bat`);
-3. mostra quais chaves já estão no `.env` e pede as que faltam (ou as que você quiser trocar):
-   **Claude** (`ANTHROPIC_API_KEY`, roteiro e revisão), **imagens** (`GEMINI_API_KEY`), **voz do
-   Google** (`GOOGLE_TTS_API_KEY`) e **YouTube Data API** (`YOUTUBE_API_KEY`). Cada chave é colada
-   sem aparecer na tela, testada na API (só lista modelos, vozes ou um canal: não gera nada e não
-   custa) e gravada só no `.env` (permissão 600). O log pausa enquanto você cola;
+3. para cada chave — **Claude** (`ANTHROPIC_API_KEY`, roteiro e revisão), **imagens**
+   (`GEMINI_API_KEY`), **voz do Google** (`GOOGLE_TTS_API_KEY`) e **YouTube Data API**
+   (`YOUTUBE_API_KEY`):
+   - se ela já está no `.env`, **testa a que está lá** (o valor não sai do Ubuntu; aparece só o
+     tamanho e o começo, como "53 caracteres, começa com AQ.") e diz o que está errado, se estiver:
+     chave recusada, tipo de chave não aceito, API desativada, restrição de API ou de aplicativo,
+     faturamento. Abre a página certa no navegador; depois de arrumar, escolha **T** para testar de
+     novo sem colar outra vez, **O** para colar outra ou **P** para pular;
+   - se falta (ou você quer trocar), pede a chave sem aparecer na tela, testa e grava só no `.env`
+     (permissão 600). Aceita a chave nova do AI Studio (`AQ.`) e a do Google Cloud (`AIza`).
+
+   Os testes só listam modelos, vozes ou um canal: não geram nada e não custam. O log pausa enquanto
+   você cola e, depois, registra só o resultado de cada chave (nunca o valor);
 4. sobe o estúdio com as chaves e confere que os agentes receberam cada uma;
-5. abre a tela **Produção**. Vídeo que falhou por falta de chave: clique em **Tentar de novo**.
+5. confere a chave das imagens **de dentro do estúdio** (o mesmo caminho dos vídeos): lista os
+   modelos (grátis), avisa se o modelo de Configurações não está disponível e, se você aceitar,
+   gera **1 imagem de teste** (~R$ 0,12, dentro do teto) e abre na Área de Trabalho
+   (`radar-neon-imagem-teste.png`);
+6. mostra o resumo e abre a tela **Produção**. Vídeo que falhou por falta de chave: **Tentar de
+   novo**. Vídeo que saiu sem imagens novas (ainda não aprovado): **Produzir de novo**.
 
 Onde pegar cada chave: Claude na seção 9.3, YouTube na 9.2, voz na 10.1 e imagens na 11.1. A tela
 **Saúde** mostra quais chaves estão configuradas (só sim/não, nunca o valor).
@@ -818,7 +851,7 @@ a voz do Google, que segue Configurações dentro da cota grátis.
 | `make arte-ativar V=2` | passa a usar a versão 2 da arte nos próximos vídeos |
 | `make vozes` | lista as vozes do Google e gera amostras para ouvir |
 | `make produzir` | produz um vídeo pela fila (`FORMATO=LONG`, `REAL=1` para de verdade) |
-| `make imagens` | modelos de imagem da sua chave (`COMPARAR=1` gera o comparativo) |
+| `make imagens` | modelos de imagem da sua chave (`TESTE=1` gera 1 imagem com o modelo de Configurações, ~R$ 0,12; `COMPARAR=1` gera o comparativo) |
 | `make parceiros` | roda o Caçador de parceiros agora (só rascunha mensagens) |
 | `make publicar` | confere a conexão com o YouTube e sincroniza as métricas |
 | `make reset` | **apaga** os dados locais (pede confirmação) |
@@ -878,5 +911,12 @@ no **Windows** (não instale driver NVIDIA dentro do Ubuntu).
   desligado e falta uma chave. Rode o `configurar-chaves-radar-neon.bat` e clique em **Tentar de
   novo** no vídeo (ou religue o modo simulado em Configurações). Nada foi gasto. A falta da chave das
   imagens não para mais a produção: as cenas ficam com a Biblioteca ou só com o Zeca.
+- **"Falta a chave das imagens" mesmo depois de rodar o `.bat`**, ou o vídeo sai sem imagens novas
+  com "chave do Google recusada" nas notas: rode o `configurar-chaves-radar-neon.bat` **de novo**
+  (versão 2). A primeira versão recusava a chave nova do AI Studio (começa com `AQ.`). A versão 2
+  aceita, testa a chave que já está no `.env` e diz o motivo (chave copiada pela metade, API
+  desativada, restrição, faturamento). Se o Google recusar a chave das imagens durante um vídeo, o
+  vídeo sai assim mesmo (só com o Zeca nas cenas sem Biblioteca) e o estúdio para de tentar as
+  outras cenas, sem gastar à toa.
 - **Proxy corporativo** bloqueando o build: coloque o certificado da empresa em
   `infra/docker/extra-ca.local.pem` e descomente `EXTRA_CA_CERT` no `.env`.

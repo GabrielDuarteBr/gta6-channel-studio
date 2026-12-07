@@ -443,4 +443,41 @@ d('produção de vídeo de notícia (pipeline)', () => {
     });
     expect(ledger).toHaveLength(0);
   });
+  it('chave das imagens recusada pelo Google: o vídeo sai sem imagens novas e para de tentar', async () => {
+    const story = await seedStory();
+    await setSetting(prisma, 'mode.simulation', false, 'owner');
+    const prod = await prisma.production.create({
+      data: { storyId: story.id, format: 'LONG', status: 'QUEUED', createdBy: 'owner' },
+    });
+    let calls = 0;
+    const refused = {
+      id: 'google' as const,
+      label: 'Google',
+      real: true,
+      model: 'imagen-4.0-fast-generate-001',
+      generate: () => {
+        calls += 1;
+        return Promise.reject(
+          new ProviderError('imagem do Google falhou: chave do Google recusada (teste)'),
+        );
+      },
+    };
+    const ctx = ctxWith({ images: refused });
+    expect((await runProduction(ctx, prod.id)).status).toBe('READY');
+    const saved = await prisma.production.findUniqueOrThrow({ where: { id: prod.id } });
+    const notes = (saved.plan as { art?: { notes: string[] } }).art!.notes;
+    expect(notes.some((n) => n.includes('chave do Google recusada'))).toBe(true);
+    // depois da primeira recusa não tenta de novo nas outras cenas
+    expect(calls).toBe(1);
+
+    // falha momentânea (servidor fora) não é engolida: o job tenta de novo depois
+    const other = await prisma.production.create({
+      data: { storyId: story.id, format: 'SHORT', status: 'QUEUED', createdBy: 'owner' },
+    });
+    const flaky = {
+      ...refused,
+      generate: () => Promise.reject(new ProviderError('Google fora do ar (503)', true)),
+    };
+    await expect(runProduction(ctxWith({ images: flaky }), other.id)).rejects.toThrow(/503/);
+  });
 });

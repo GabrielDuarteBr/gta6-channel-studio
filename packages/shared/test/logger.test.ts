@@ -18,6 +18,16 @@ describe('scrubSecrets', () => {
     expect(scrubSecrets('redis://:abc123def@redis:6379')).toBe('redis://:[REDACTED]@redis:6379');
   });
 
+  it('mascara a chave nova do Google (AQ.), montada aqui para não parecer segredo no repositório', () => {
+    const key = `AQ.${'Ab8RN6'.repeat(8)}-x_y.z`;
+    const out = scrubSecrets(`chave do Google recusada: ${key} (HTTP 401)`);
+    expect(out).not.toContain('Ab8RN6');
+    expect(out).toContain('[REDACTED]');
+    expect(out).toContain('(HTTP 401)');
+    // texto comum com "AQ." não é mascarado
+    expect(scrubSecrets('AQ. curto')).toBe('AQ. curto');
+  });
+
   it('mascara Bearer', () => {
     expect(scrubSecrets('Authorization: Bearer abcdefghijklmnopqrstuvwxyz')).toBe(
       'Authorization: Bearer [REDACTED]',

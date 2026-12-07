@@ -69,8 +69,8 @@ arte-ativar: .env ## Usa uma versão da arte do artista nos próximos vídeos: V
 vozes: .env ## Lista as vozes Chirp 3 HD (pt-BR) da sua chave e gera amostras em vozes/ (AMOSTRAS=0 só lista)
 	$(COMPOSE) exec -T agents node_modules/.bin/tsx src/scripts/voices.ts $(if $(filter 0,$(AMOSTRAS)),,--amostras)
 
-imagens: .env ## Modelos de imagem do Google da sua chave; COMPARAR=1 gera as mesmas 3 imagens em cada modelo (pago)
-	$(COMPOSE) exec -T agents node_modules/.bin/tsx src/scripts/images.ts $(if $(COMPARAR),--comparar,) $(if $(MODELOS),--modelos=$(MODELOS),)
+imagens: .env ## Modelos de imagem do Google da sua chave; TESTE=1 gera 1 imagem com o modelo de Configurações (~R$ 0,12); COMPARAR=1 gera o comparativo (pago)
+	$(COMPOSE) exec -T agents node_modules/.bin/tsx src/scripts/images.ts $(if $(filter 1,$(COMPARAR)),--comparar,) $(if $(filter 1,$(TESTE)),--teste,) $(if $(MODELOS),--modelos=$(MODELOS),)
 
 produzir: .env ## Produz um vídeo pela fila e espera; FORMATO=LONG|SHORT, HISTORIA=<id>, REAL=1 (pago)
 	$(COMPOSE) exec -T agents node_modules/.bin/tsx src/scripts/produce.ts --formato=$(or $(FORMATO),SHORT) $(if $(HISTORIA),--historia=$(HISTORIA),) $(if $(filter 1,$(REAL)),--real,)

@@ -96,11 +96,18 @@ export function explainGoogleError(
   const err = googleError.safeParse(body).data?.error;
   const reasons = (err?.details ?? []).map((d) => d.reason ?? '').join(' ');
   const all = `${err?.status ?? ''} ${reasons} ${err?.message ?? ''}`;
-  if (/API_KEY_INVALID/.test(all)) return `chave do Google inválida (confira ${envName})`;
+  if (/API_KEY_INVALID|ACCESS_TOKEN_TYPE_UNSUPPORTED|API key not valid/i.test(all)) {
+    return (
+      `chave do Google recusada: inválida, incompleta ou de um tipo que esta API não aceita ` +
+      `(confira ${envName}; rode o windows\\configurar-chaves-radar-neon.bat)`
+    );
+  }
   if (/SERVICE_DISABLED|has not been used|is disabled/i.test(all)) {
     return `a ${api} não está ativada no projeto do Google Cloud`;
   }
-  if (/BILLING/i.test(all)) return 'o faturamento do projeto do Google Cloud não está ativado';
+  if (/BILLING|billed users/i.test(all)) {
+    return 'o faturamento do projeto do Google Cloud da chave não está ativado';
+  }
   if (/API_KEY_SERVICE_BLOCKED|API_KEY_.*BLOCKED/.test(all)) {
     return `a chave do Google está restrita a outra API (libere a ${api})`;
   }

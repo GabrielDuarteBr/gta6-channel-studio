@@ -2,6 +2,13 @@
 [extend]
 useDefault = true
 
+# Chave nova da Gemini API criada no Google AI Studio (começa com "AQ.", ~53 caracteres).
+[[rules]]
+id = "google-ai-studio-aq-key"
+description = "Chave da Gemini API no formato AQ."
+regex = '''\bAQ\.[0-9A-Za-z_-][0-9A-Za-z_.-]{29,}'''
+keywords = ["aq."]
+
 [allowlist]
 description = "Valores fictícios de teste e exemplos documentados"
 paths = [
